@@ -1,101 +1,40 @@
-import { User } from "@/context/AppContext";
-import { SocketData } from "@/context/SocketContext"; // 👈 Ensure this is imported
-import { Menu, UserCircle } from "lucide-react";
-import React from "react";
+import type { User } from "@/types/chat";
+import { SocketData } from "@/context/SocketContext";
+import ChatAvatar from "./ChatAvatar";
+import { Menu, MessageCircleMore } from "lucide-react";
 
 interface ChatHeaderProps {
   user: User | null;
   chatId: string | null;
   setSidebarOpen: (open: boolean) => void;
-  // 👇 UPDATED: Removed 'isTyping' and 'onlineUsers' props (we get them from hook now)
 }
 
-const ChatHeader = ({
-  user,
-  chatId,
-  setSidebarOpen,
-}: ChatHeaderProps) => {
-  
-  // 👇 NEW: Get live data from SocketContext
-  const { onlineUsers, typingByChat } = SocketData();
+export default function ChatHeader({ user, chatId, setSidebarOpen }: ChatHeaderProps) {
+  const { socket, onlineUsers, typingByChat } = SocketData();
+  const isOnline = !!user && onlineUsers.includes(user._id);
+  const isTyping = !!user && !!chatId && !!typingByChat[chatId]?.includes(user._id);
 
-  // 👇 NEW: Auto-calculate if this user is online
-  const isOnlineUser = user && onlineUsers?.includes(user._id);
-  
-  // 👇 NEW: Auto-calculate if this user is typing
-  const isTyping = user && chatId && typingByChat[chatId]?.includes(user._id);
-
-  return (
-    <>
-      <div className="sm:hidden fixed top-4 right-4 z-30">
-        <button
-          className="p-3 bg-gray-800 rounded-lg hover:bg-gray-700 transition-colors"
-          onClick={() => setSidebarOpen(true)}
-        >
-          <Menu className="w-5 h-5 text-gray-200" />
-        </button>
-      </div>
-
-      <div className="mb-6 bg-gray-800 rounded-lg border border-gray-700 p-6">
-        <div className="flex items-center gap-4">
-          {user ? (
-            <>
-              <div className="relative">
-                <div className="w-14 h-14 rounded-full bg-gray-700 flex items-center justify-center">
-                  <UserCircle className="w-8 h-8 text-gray-300" />
-                </div>
-                {/* 👇 UPDATED: Use 'isOnlineUser' calculated above */}
-                {isOnlineUser && (
-                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-green-500 border-2 border-gray-800">
-                    <span className="absolute inset-0 rounded-full bg-green-500 animate-ping opacity-75"></span>
-                  </span>
-                )}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-3 mb-1">
-                  <h2 className="text-2xl font-bold text-white truncate">
-                    {user.name}
-                  </h2>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {/* 👇 UPDATED: Use 'isTyping' calculated above */}
-                  {isTyping ? (
-                    <div className="flex items-center gap-2 text-sm">
-                      <div className="flex gap-1">
-                        <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce"></div>
-                        <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: "0.1s" }}></div>
-                        <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: "0.2s" }}></div>
-                      </div>
-                      <span className="text-blue-500 font-medium">typing...</span>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <div className={`w-2 h-2 rounded-full ${isOnlineUser ? "bg-green-500" : "bg-gray-500"}`}></div>
-                      <span className={`text-sm font-medium ${isOnlineUser ? "text-green-500" : "text-gray-400"}`}>
-                        {isOnlineUser ? "Online" : "Offline"}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-gray-700 flex items-center justify-center">
-                <UserCircle className="w-8 h-8 text-gray-300" />
-              </div>
-              <div>
-                <h2 className="text-2xl font-bold text-gray-400">Select a conversation</h2>
-                <p className="text-sm text-gray-500 mt-1">Choose a chat from the sidebar to start messaging</p>
-              </div>
-            </div>
-          )}
+  return <header className="chat-header">
+    <button type="button" className="icon-button header-menu" aria-label="Open conversations" onClick={() => setSidebarOpen(true)}><Menu size={19} /></button>
+    {user ? <>
+      <ChatAvatar name={user.name} online={isOnline} size="lg" />
+      <div className="min-w-0 flex-1">
+        <p className="eyebrow" style={{ color: "var(--faint)" }}>Conversation</p>
+        <h2 className="truncate text-[1.12rem] font-semibold tracking-[-.035em] leading-tight mt-1">{user.name}</h2>
+        <div className="flex items-center gap-2 mt-1.5">
+          {isTyping ? <><span className="status-dot online" /><span className="text-xs" style={{ color: "var(--accent)" }}>Typing...</span></>
+            : <><span className={"status-dot " + (isOnline ? "online" : "")} /><span className="text-xs muted">{isOnline ? "Online now" : "Offline"}</span></>}
         </div>
       </div>
-    </>
-  );
-};
-
-export default ChatHeader;
+      <span className="hidden sm:inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[.72rem] font-medium" style={{ color: socket?.connected ? "var(--accent)" : "var(--muted)", background: "var(--surface)", border: "1px solid var(--line)" }}>
+        <span className={"status-dot " + (socket?.connected ? "online" : "")} />{socket?.connected ? "Connected" : "Reconnecting"}
+      </span>
+    </> : <>
+      <span className="icon-button" aria-hidden="true"><MessageCircleMore size={19} style={{ color: "var(--accent)" }} /></span>
+      <div className="min-w-0">
+        <p className="eyebrow" style={{ color: "var(--faint)" }}>Your conversations</p>
+        <h2 className="text-[1.12rem] font-semibold tracking-[-.035em] mt-1">Make room for a good chat.</h2>
+      </div>
+    </>}
+  </header>;
+}

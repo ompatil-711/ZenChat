@@ -6,6 +6,7 @@ import { Conversation } from "./entities/Conversation.entity.js";
 import { ConversationMember } from "./entities/ConversationMember.entity.js";
 import { Message } from "./entities/Message.entity.js";
 import { InitialSchema1792494000000 } from "./migrations/1792494000000-InitialSchema.js";
+import { retryDnsLookup } from "./retry-dns.js";
 
 const connectionUrl = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL) : undefined;
 const useTls = process.env.DATABASE_SSL === "true" || (!!connectionUrl?.searchParams.get("sslmode") && connectionUrl.searchParams.get("sslmode") !== "disable");
@@ -26,8 +27,10 @@ export const AppDataSource = new DataSource({
 
 export async function initializeDatabase() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required. Configure PostgreSQL and run migrations first.");
-  if (!AppDataSource.isInitialized) await AppDataSource.initialize();
-  if (await AppDataSource.showMigrations()) throw new Error("Database migrations are pending. Run the database migration:run command.");
+  await retryDnsLookup(async () => {
+    if (!AppDataSource.isInitialized) await AppDataSource.initialize();
+    if (await AppDataSource.showMigrations()) throw new Error("Database migrations are pending. Run the database migration:run command.");
+  }, (attempt, total) => console.warn(`PostgreSQL DNS lookup failed; retrying startup (${attempt}/${total}).`));
   return AppDataSource;
 }
 

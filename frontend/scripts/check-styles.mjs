@@ -17,11 +17,14 @@ async function readStyles(directory) {
 // Check emitted artifacts: Next can finish successfully with only Tailwind's
 // reset styles when source detection fails, leaving the deployed UI unstyled.
 const css = await readStyles(staticDirectory);
-const requiredUtilities = ["bg-gray-900", "bg-blue-600", "flex", "items-center", "min-h-screen"];
+const requiredUtilities = ["flex", "items-center", "min-h-screen", "text-sm"];
 const missing = requiredUtilities.filter((name) => !new RegExp(`\\.${name}\\s*\\{`).test(css));
 
 if (missing.length) {
   throw new Error(`Production CSS is missing required Tailwind utilities: ${missing.join(", ")}. Check globals.css source paths.`);
 }
 
-console.log("Production CSS verified: login layout and color utilities are present.");
+if (!/--accent\s*:\s*#ec6748/i.test(css) || !/\.auth-shell\s*\{/.test(css)) {
+  throw new Error("Production CSS is missing the ZenChat theme or auth layout.");
+}
+console.log("Production CSS verified: ZenChat theme and layout utilities are present.");

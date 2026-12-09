@@ -1,99 +1,52 @@
 "use client";
 
-import Loading from "@/components/Loading";
 import { useAppData, user_service } from "@/context/AppContext";
-import axios, { errorMessage } from "@/lib/api";
-import { ArrowRight, Loader2, Mail } from "lucide-react";
+import AuthShell from "@/components/AuthShell";
+import api, { errorMessage } from "@/lib/api";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { redirect, useRouter } from "next/navigation";
-import React, { useState } from "react";
+import { useState } from "react";
+import type { FormEvent } from "react";
 import toast from "react-hot-toast";
 
-const LoginPage = () => {
-  const [email, setEmail] = useState<string>("");
-  const [loading, setLoading] = useState<boolean>(false);
+export default function LoginPage() {
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { isAuth } = useAppData();
   const router = useRouter();
 
-  const {isAuth,loading: userLoading} = useAppData()
-
-  const handleSubmit = async (
-    e: React.FormEvent<HTMLElement>
-  ): Promise<void> => {
-    e.preventDefault();
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setLoading(true);
-
     try {
-      const { data } = await axios.post(`${user_service}/api/v1/user/login`, {
-        email,
-      });
+      const { data } = await api.post(user_service + "/api/v1/user/login", { email });
       toast.success(data.message);
-      router.push(`/verify?email=${encodeURIComponent(email)}`);
-    } catch (error: unknown) {
-      console.error("Login Error:", error);
-      const message = errorMessage(error);
-      toast.error(message);
+      router.push("/verify?email=" + encodeURIComponent(email));
+    } catch (error) {
+      toast.error(errorMessage(error));
     } finally {
       setLoading(false);
     }
-  };
+  }
 
-  if(userLoading) return<Loading/>
-  if(isAuth) return redirect("/chat");
-  return (
-    <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
-      <div className="max-w-md w-full">
-        <div className="bg-gray-800 border border-gray-700 rounded-lg p-8">
-          <div className="text-center mb-8">
-            <div className="mx-auto w-20 h-20 bg-blue-600 rounded-lg flex items-center justify-center mb-6">
-              <Mail size={40} className="text-white" />
-            </div>
-            <h1 className="text-4xl font-bold text-white mb-3">
-              Welcome To ZenChat
-            </h1>
-            <p className="text-gray-300 text-lg">
-              Enter your email to continue your journey
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-gray-300 mb-2"
-              >
-                Email Address
-              </label>
-              <input
-                type="email"
-                id="email"
-                className="w-full px-4 py-4 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400"
-                placeholder="Enter Your email address"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full bg-blue-600 text-white py-4 px-6 rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={loading}
-            >
-              {loading ? (
-                <div className="flex items-center justify-center gap-2">
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  Sending Otp to your mail...
-                </div>
-              ) : (
-                <div className="flex items-center justify-center gap-2">
-                  <span>Send Verification Code</span>
-                  <ArrowRight className="w-5 h-5" />
-                </div>
-              )}
-            </button>
-          </form>
-        </div>
+  if (isAuth) return redirect("/chat");
+  return <AuthShell>
+    <div className="auth-card">
+      <div className="auth-intro">
+        <h1>Sign in to ZenChat</h1>
+        <p>Enter your email address and we&apos;ll send you a verification code.</p>
       </div>
+      <form onSubmit={handleSubmit} className="auth-form">
+        <label htmlFor="email" className="auth-label">Email address</label>
+        <div className="auth-field">
+          <input type="email" id="email" autoComplete="email" placeholder="name@company.com" value={email} onChange={event => setEmail(event.target.value)} required />
+        </div>
+        <button type="submit" className="primary-button auth-submit" disabled={loading}>
+          {loading ? <><Loader2 size={18} className="animate-spin" /> Sending code...</>
+            : <>Continue with email <ArrowRight size={18} aria-hidden="true" /></>}
+        </button>
+      </form>
+      <p className="auth-note">No password required.</p>
     </div>
-  );
-};
-
-export default LoginPage;
+  </AuthShell>;
+}

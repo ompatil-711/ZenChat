@@ -128,12 +128,13 @@ The compose file binds PostgreSQL to localhost and stores data in the named volu
 
 ## Troubleshooting
 
-- `ENOTFOUND`: the configured hostname does not resolve. Check whether the hosted resource still exists.
+- `ENOTFOUND`: DNS failed to resolve the configured hostname. Check whether the hosted resource still exists and whether local DNS/network access is working. User and Chat retry transient PostgreSQL DNS failures for a few seconds at startup; repeated failures after those attempts still require fixing DNS or the host address.
 - Connection refused: verify the service is listening and the port is correct.
 - Pending migrations: build the database package and run its migration command.
 - SMTP authentication: use a Google App Password, not your regular account password.
 - SMTP connection timeout: confirm the host permits outbound SMTP connections.
 - Login loading: inspect the actual login API request URL. Frontend requests now have a 15-second timeout and show network errors.
 - CORS: set the exact frontend origin in `FRONTEND_URL` and restart the backend.
+- Login succeeds but Chat immediately reports an invalid session: User and Chat must use the same `JWT_SECRET` and PostgreSQL database. Changing a local `.env` file does not update an already-running service; restart the affected process. Login again if the signing secret changed. Database/network failures also require inspecting backend logs because auth middleware currently returns the same 401 message for verification and user-lookup failures.
 - Frontend renders without styling: check the emitted stylesheet, not just the build exit status. Tailwind scans `frontend/src` through the CSS-relative `source("../")` in `src/app/globals.css`. Keep the PostCSS plugin configuration independent of bundled `import.meta.url` paths. `npm run build` now checks generated CSS for required layout/color utilities and fails if they are missing. On Vercel, use Root Directory `frontend`, the Next.js framework preset, Build Command `npm run build`, and the default output directory. After deploying this fix, redeploy without the existing build cache and hard-refresh the page.
 

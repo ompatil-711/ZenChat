@@ -1,206 +1,109 @@
-"use client"
-import axios, { errorMessage } from "@/lib/api";
-import { ArrowRight, ChevronLeft, Loader2, Lock } from 'lucide-react'
-import { redirect, useRouter, useSearchParams } from 'next/navigation'
-import React, { useState, useRef, useEffect } from "react";
-import Cookies from 'js-cookie';
-import { useAppData, user_service } from '@/context/AppContext';
-import Loading from './Loading';
-import toast from 'react-hot-toast';
+"use client";
 
-const VerifyOtp = () => {
-    const {isAuth,setIsAuth,setUser,loading:userLoading,fetchChats,fetchUsers} = useAppData()
-    const [loading, setloading] = useState(false)
-    const[otp , setOtp] = useState<string[]>(["","","","","",""])
-    const[error,setError]=useState<string>("")
-    const[resendLoading,setResendLoading] = useState(false)
-    const[timer,setTimer] = useState(60);
-    
-    const inputRefs = useRef<Array<HTMLInputElement | null >>([])
+import AuthShell from "@/components/AuthShell";
+import api, { errorMessage } from "@/lib/api";
+import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { redirect, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import type { ClipboardEvent, FormEvent, KeyboardEvent } from "react";
+import Cookies from "js-cookie";
+import { useAppData, user_service } from "@/context/AppContext";
+import toast from "react-hot-toast";
 
-    useEffect(()=>{
-        if(timer>0){
-            const interval = setInterval(()=>{
-               setTimer((prev)=>prev-1); 
-            },1000);
-            return() => clearInterval(interval)
-        }
-    },[timer]);
+export default function VerifyOtp() {
+  const { isAuth, setIsAuth, setUser } = useAppData();
+  const [loading, setLoading] = useState(false);
+  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [error, setError] = useState("");
+  const [resendLoading, setResendLoading] = useState(false);
+  const [timer, setTimer] = useState(60);
+  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const router = useRouter();
+  const email = useSearchParams().get("email") || "";
 
-    const handleInputChange = (index: number, value: string): void =>{
-        if(value.length>1) return;
+  useEffect(() => {
+    if (timer <= 0) return;
+    const timeout = setTimeout(() => setTimer(value => value - 1), 1000);
+    return () => clearTimeout(timeout);
+  }, [timer]);
 
-        const newOtp = [...otp]
-        newOtp[index] = value
-        setOtp(newOtp)
-        setError("")
-
-        if(value && index <5){
-            inputRefs.current[index+1]?.focus();
-        }
-    };
-
-    const handleKeyDown = (index: number , e: React.KeyboardEvent<HTMLElement>): void=>{
-        if(e.key==="Backspace" && !otp[index]&&index>0){
-            inputRefs.current[index-1]?.focus()
-        }
-    };
-    
-    const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>): void=>{
-        e.preventDefault()
-        const pastedData = e.clipboardData.getData("text")
-        const digits = pastedData.replace(/\D/g,"").slice(0,6);
-        if(digits.length===6){
-            const newOtp = digits.split("")
-            setOtp(newOtp)
-            inputRefs.current[5]?.focus();
-        }
-    }
-
-
-
-    const router = useRouter()
-
-    const SearchParams = useSearchParams()
-
-    const email: string = SearchParams.get("email") ||  ""
-    const handleSubmit = async(e: React.FormEvent<HTMLFormElement>)=>{
-      e.preventDefault()
-      const otpString = otp.join("")
-      if(otpString.length!==6){
-        setError("Please Enter all 6 digits");
-        return;
-      }
-      setError("");
-      setloading(true);
-
+  function handleInputChange(index: number, value: string) {
+    const digit = value.replace(/\D/g, "").slice(-1);
+    const next = [...otp];
+    next[index] = digit;
+    setOtp(next);
+    setError("");
+    if (digit && index < 5) inputRefs.current[index + 1]?.focus();
+  }
+  function handleKeyDown(index: number, event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Backspace" && !otp[index] && index > 0) inputRefs.current[index - 1]?.focus();
+  }
+  function handlePaste(event: ClipboardEvent<HTMLInputElement>) {
+    const digits = event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+    if (!digits) return;
+    event.preventDefault();
+    setOtp(Array.from({ length: 6 }, (_, index) => digits[index] || ""));
+    inputRefs.current[Math.min(digits.length, 5)]?.focus();
+  }
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = otp.join("");
+    if (code.length !== 6) { setError("Enter all six digits to continue."); return; }
+    setError("");
+    setLoading(true);
     try {
-      const { data } = await axios.post(`${user_service}/api/v1/user/verify`, {
-                email,
-                otp: otpString,
-            });
-      toast.success(data.message)
-      Cookies.set("token",data.token,{
-        expires: 15,
-        secure: window.location.protocol === "https:",
-        path: "/"
-      });
-      setOtp(["","","","","",""]);
-      inputRefs.current[0]?.focus();
-      setUser(data.user)
-      setIsAuth(true)
-      fetchChats()
-      fetchUsers()
-
-    } catch (error: unknown) {
-      setError(errorMessage(error))
-    }finally{
-      setloading(false);
+      const { data } = await api.post(user_service + "/api/v1/user/verify", { email, otp: code });
+      toast.success(data.message);
+      Cookies.set("token", data.token, { expires: 15, secure: window.location.protocol === "https:", path: "/" });
+      setOtp(["", "", "", "", "", ""]);
+      setUser(data.user);
+      setIsAuth(true);
+    } catch (requestError) {
+      setError(errorMessage(requestError));
+    } finally {
+      setLoading(false);
     }
-  };
-
-  const handleResendOtp = async()=>{
-    setResendLoading(true)
-    setError("")
+  }
+  async function resendOtp() {
+    setResendLoading(true);
+    setError("");
     try {
-      const { data } = await axios.post(`${user_service}/api/v1/user/login`, {
-                email,
-            });
-      toast.success(data.message)
-      setTimer(60)
-    } catch (error: unknown) {
-    const message = errorMessage(error);
-    setError(message);
-  }finally{
+      const { data } = await api.post(user_service + "/api/v1/user/login", { email });
+      toast.success(data.message);
+      setTimer(60);
+    } catch (requestError) {
+      setError(errorMessage(requestError));
+    } finally {
       setResendLoading(false);
     }
   }
-  if(userLoading) return <Loading/>
-  if(isAuth) redirect("/chat") 
-  return (
-    <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
-      <div className="max-w-md w-full">
-        <div className="bg-gray-800 border border-gray-700 rounded-lg p-8">
-          <div className="text-center mb-8 relative">
-            <button className='absolute top-0 left-0 p-2 text-shadow-gray-800 hover: text-white' onClick={()=>{router.push("/login")}}><ChevronLeft className='w-6 h-6'/></button>
-            <div className="mx-auto w-20 h-20 bg-blue-600 rounded-lg flex items-center justify-center mb-6">
-              <Lock size={40} className="text-white" />
-            </div>
-            <h1 className="text-4xl font-bold text-white mb-3">
-              Verify your email
-            </h1>
-            <p className="text-gray-300 text-lg">
-              We have sent a 6-digit code to
-            </p>
-          <p className='text-blue-400 font-medium'>{email}</p>
-          </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-              <label
-                className="block text-sm font-medium text-gray-300 mb-4 text-center"
-              >
-                Enter Your 6-digit otp here
-              </label>
-              <div className="flex justify-center in-checked: space-x-3">
-                {
-                    otp.map((digit,index)=>(
-                        <input key={index} ref={(el:HTMLInputElement | null)=>{
-                            inputRefs.current[index] = el;
-                        }} 
-                        type='text'
-                        maxLength={1}
-                        value={digit}
-                        onChange={e=>handleInputChange(index, e.target.value)}
-                        onKeyDown={e=>{handleKeyDown(index,e)}}
-                        onPaste={index===0? handlePaste: undefined}
-                        className='w-12 h-12 text-center text-x1 font-bold border-2 border-gray-600 rounded-lg bg-gray-700'
-                        />
-                    ))
-                }
-
-              </div>
-            </div>
-            {
-                error && <div className='bg-red-900 border-red-700 rounded-lg p-3' >
-                    <p className='text-red-300 text-sm text-center'>{error}</p>
-                </div>
-            }
-            <button
-              type="submit"
-              className="w-full bg-blue-600 text-white py-4 px-6 rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={loading}
-            >
-              {loading ? (
-                <div className="flex items-center justify-center gap-2">
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  Verifing...
-                </div>
-              ) : (
-                <div className="flex items-center justify-center gap-2">
-                  <span>Verify</span>
-                  <ArrowRight className="w-5 h-5" />
-                </div>
-              )}
-            </button>
-          </form>
-
-          <div className="mt-6 text-center">
-            <p className='text-gray-400 text-sm mb-4'>Did not recieve the code</p>
-            {
-                timer>0 ? (<p className='text-gray-400 text-sm'>Resend Code in {timer} seconds</p>
-                ) : (
-                <button className='text-blue-400 hover:text-blue-300 font-medium text-sm disabled:opacity-50' 
-                disabled={resendLoading}
-                onClick={handleResendOtp} 
-                >
-                    {resendLoading?"Sending" : "Resend Code"}</button>)
-            }
-          </div>
-        </div>
+  if (isAuth) return redirect("/chat");
+  return <AuthShell>
+    <div className="auth-card">
+      <button type="button" className="auth-back text-button" onClick={() => router.push("/login")}><ArrowLeft size={16} aria-hidden="true" /> Back to sign in</button>
+      <div className="auth-intro">
+        <h1>Check your email</h1>
+        <p>Enter the six-digit code sent to <strong className="auth-email">{email}</strong>.</p>
       </div>
+      <form onSubmit={handleSubmit} className="auth-form">
+        <label htmlFor="otp-0" className="auth-label">Verification code</label>
+        <div className="auth-otp-group">
+          {otp.map((digit, index) => <input key={index} id={"otp-" + index} ref={element => { inputRefs.current[index] = element; }}
+            type="text" inputMode="numeric" pattern="[0-9]*" autoComplete={index === 0 ? "one-time-code" : "off"}
+            aria-label={"Digit " + (index + 1)} maxLength={1} value={digit}
+            onChange={event => handleInputChange(index, event.target.value)}
+            onKeyDown={event => handleKeyDown(index, event)}
+            onPaste={handlePaste} className="otp-input" />)}
+        </div>
+        <p className="auth-hint">The code expires in five minutes.</p>
+        {error && <p role="alert" className="form-error auth-error">{error}</p>}
+        <button type="submit" className="primary-button auth-submit" disabled={loading}>
+          {loading ? <><Loader2 size={18} className="animate-spin" /> Verifying...</> : <>Verify and continue <ArrowRight size={18} aria-hidden="true" /></>}
+        </button>
+      </form>
+      <p className="auth-resend">Didn&apos;t receive it? {timer > 0 ? <span>Resend in {timer}s</span>
+        : <button type="button" className="text-button" disabled={resendLoading} onClick={() => void resendOtp()}>{resendLoading ? "Sending..." : "Resend code"}</button>}</p>
     </div>
-  )
+  </AuthShell>;
 }
-
-export default VerifyOtp

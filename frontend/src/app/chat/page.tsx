@@ -120,18 +120,20 @@ export default function ZenChat() {
   }
   if (loading) return <Loading />;
   if (!isAuth) return null;
-  return <div className="min-h-screen flex bg-gray-900 text-white relative overflow-hidden">
+  return <div className="chat-shell">
     <ChatSidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} showAllUsers={showAllUsers} setShowAllUsers={setShowAllUsers}
       users={users} loggedInUser={loggedInUser} chats={chats} selectedUser={selectedUser} setSelectedUser={setSelectedUser}
       handleLogout={() => void logoutUser()} createChat={createChat} />
-    <div className="flex-1 min-w-0 flex flex-col justify-between p-4 bg-white/5 border border-white/10">
+    <main className="conversation-pane">
       <ChatHeader user={current?.user || null} chatId={selectedUser} setSidebarOpen={setSidebarOpen} />
-      {historyError ? <p role="alert" className="text-red-300">{historyError}</p> : null}
-      {current?.nextCursor ? <button type="button" disabled={loadingOlder} onClick={() => void loadOlder()} className="text-blue-300 py-2">
-        {loadingOlder ? "Loading…" : "Load older messages"}
-      </button> : null}
-      <ChatMessages selectedUser={selectedUser} messages={current?.messages || null} loggedInUser={loggedInUser} />
+      <div className="chat-stage">
+        {historyError ? <p role="alert" className="form-error mx-5 mt-4">{historyError}</p> : null}
+        {current?.nextCursor ? <button type="button" disabled={loadingOlder} onClick={() => void loadOlder()} className="text-button self-center text-xs px-4 py-2 mt-3 rounded-full" style={{ background: "var(--surface)" }}>
+          {loadingOlder ? "Loading…" : "Load older messages"}
+        </button> : null}
+        <ChatMessages selectedUser={selectedUser} messages={current?.messages || null} loggedInUser={loggedInUser} />
+      </div>
       <MessageInput selectedUser={selectedUser} message={message} setMessage={handleTyping} handleMessageSend={sendMessage} />
-    </div>
+    </main>
   </div>;
 }

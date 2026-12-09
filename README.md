@@ -40,7 +40,13 @@ npm --prefix frontend ci
 npm --prefix BackEnd/database run migration:run
 ```
 
-Run these in separate terminals:
+After setup, start all four development services from one terminal:
+
+```powershell
+node dev.mjs
+```
+
+The launcher builds the shared database package once, starts each service in its own package directory, prefixes their logs, and stops them with Ctrl+C. To start services separately instead, run:
 
 ```powershell
 npm --prefix BackEnd/User run dev
@@ -52,6 +58,8 @@ npm --prefix frontend run dev
 Backend development uses one `tsx` watcher per service. User/Chat build the shared database package before starting. Restart those services after editing shared entities or database code.
 
 The frontend requires explicit User/Chat URLs. For development, copy `frontend/.env.example` to the ignored `frontend/.env.local`; localhost URLs are allowed only during development. Production deployments must set both `NEXT_PUBLIC_USER_BACKEND_URL` and `NEXT_PUBLIC_CHAT_BACKEND_URL` to public HTTPS service roots before building. Missing or local production URLs fail the build instead of requesting access to a visitor's device.
+
+The login form renders in the initial HTML while session restoration runs in the background. The home route sends guests directly to login and returning sessions to chat; cookie presence selects the route but never grants authenticated API access. Socket.IO loads only within the Chat route. Message timestamps use native `Intl` formatting instead of shipping Moment and its locales. After a production build, `npm --prefix frontend run test:startup` checks initial login HTML, routing, and styling against an isolated local server without contacting backend services.
 
 ## Database tables
 

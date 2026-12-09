@@ -63,7 +63,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void Promise.all([fetchUsers(), fetchChats()]).catch(error => toast.error(errorMessage(error)));
   }, [isAuth, fetchUsers, fetchChats]);
   return <AppContext.Provider value={{ user, loading, isAuth, users, chats, setUser, setIsAuth, setChats, logoutUser, fetchUsers, fetchChats }}>
-    {children}<Toaster />
+    {children}<Toaster position="top-center" toastOptions={{
+      style: { background: "var(--surface)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: "14px", boxShadow: "0 18px 40px rgba(113,72,50,.14)" },
+      iconTheme: { primary: "var(--accent)", secondary: "var(--accent-ink)" },
+    }} />
   </AppContext.Provider>;
 }
 export function useAppData() {
