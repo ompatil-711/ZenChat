@@ -27,7 +27,7 @@ export default function AuthShell({ children }: { children: ReactNode }) {
     </section>
     <section className="auth-right">
       <div className="auth-panel" aria-label="Sign in">{children}</div>
-      <footer className="auth-footer">Private conversations, in real time.</footer>
+      <footer className="auth-footer">Private conversations, in real time. <Link href="/privacy" className="underline">Privacy policy</Link></footer>
     </section>
   </main>;
 }

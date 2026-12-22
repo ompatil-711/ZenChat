@@ -51,7 +51,9 @@ Keep User and Chat as separate web services and Mail as an always-running worker
 
 Choose the host before provisioning services. Gmail SMTP requires outbound port 465 or 587. Render Free blocks these ports, and Railway currently permits SMTP only on Pro or above. A free API deployment does not establish that the Mail worker can run there. Do not change the application to an HTTP mail API without deciding that separately.
 
-On Render Free, use an SMTP relay that accepts port 2525 (for example Brevo): set `SMTP_HOST`, `SMTP_PORT=2525`, `SMTP_SECURE=false`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` (a sender address verified with the relay). `SMTP_FROM` defaults to the SMTP user, which is correct for Gmail.
+On Render Free, send through the Gmail API over HTTPS, which is not affected by the SMTP block and needs no domain. In Google Cloud, enable the Gmail API, configure the OAuth consent screen, and create a **Desktop app** OAuth client. Put `GMAIL_USER`, `GMAIL_CLIENT_ID`, and `GMAIL_CLIENT_SECRET` in `BackEnd/Mail/.env`, then run `npm --prefix BackEnd/Mail run gmail:connect` once on your computer; it saves `GMAIL_REFRESH_TOKEN` there. Set those four variables on the Mail host. Do not leave the consent screen in **Testing**: its refresh tokens expire after 7 days. Tokens also stop working after a Google password change, revoked access, or six months without use; run the command again and update the host. `GMAIL_REFRESH_TOKEN` takes precedence over SMTP settings.
+
+Alternatively, use an SMTP relay that accepts port 2525 (for example Brevo): set `SMTP_HOST`, `SMTP_PORT=2525`, `SMTP_SECURE=false`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` (a sender address verified with the relay). `SMTP_FROM` defaults to the SMTP user, which is correct for Gmail.
 
 Verify these provider policies before purchase: [Render Free restrictions](https://render.com/docs/free), [Railway SMTP availability](https://docs.railway.com/networking/outbound-networking). No paid resources are provisioned by this repository.
 

@@ -10,5 +10,5 @@ The worker verifies SMTP before consuming. Jobs carry `{ to, subject, body, expi
 
 Readiness is available at `/health/ready`. A 200 liveness response at `/` does not imply successful email delivery. SMTP acceptance does not guarantee inbox placement, and delivery around worker crashes is at-least-once.
 
-The hosting platform must permit outbound SMTP. Google App Password setup: https://support.google.com/accounts/answer/185833.
+The hosting platform must permit outbound SMTP, unless the Gmail API is configured with `npm run gmail:connect` (see `docs/DEPLOYMENT.md`). Google App Password setup: https://support.google.com/accounts/answer/185833.
 
