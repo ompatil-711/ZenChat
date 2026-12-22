@@ -39,9 +39,9 @@ test("production startup renders login immediately and routes without backend re
     const login = await fetch(`${base}/login`, { signal: AbortSignal.timeout(5000) });
     assert.equal(login.status, 200);
     const html = await login.text();
-    assert.match(html, /Welcome To ZenChat/);
+    assert.match(html, /Sign in to ZenChat/);
     assert.match(html, /type="email"/);
-    assert.match(html, /Send Verification Code/);
+    assert.match(html, /Continue with email/);
     const stylesheet = html.match(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/)?.[1];
     assert.ok(stylesheet, "Login must include its production stylesheet.");
     const css = await (await fetch(new URL(stylesheet, base), { signal: AbortSignal.timeout(5000) })).text();

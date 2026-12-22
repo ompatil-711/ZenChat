@@ -1,27 +1,31 @@
-import type { Chats, User } from "@/types/chat";
+import type { ChatRequest, Chats, User } from "@/types/chat";
 import { SocketData } from "@/context/SocketContext";
 import ChatAvatar from "./ChatAvatar";
-import { ArrowUpRight, LogOut, MessageCircleMore, Plus, Search, X } from "lucide-react";
+import RequestAction from "./RequestAction";
+import { ArrowUpRight, LogOut, MessageCircleMore, Plus, Search, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+export type SidebarView = "chats" | "requests" | "people";
 interface ChatSidebarProps {
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
-  showAllUsers: boolean;
-  setShowAllUsers: (show: boolean | ((prev: boolean) => boolean)) => void;
+  view: SidebarView;
+  setView: (view: SidebarView) => void;
   users: User[] | null;
   loggedInUser: User | null;
   chats: Chats[] | null;
+  requests: ChatRequest[] | null;
   selectedUser: string | null;
   setSelectedUser: (userId: string | null) => void;
   handleLogout: () => void;
-  createChat: (user: User) => void;
+  sendRequest: (user: User) => Promise<void>;
+  answerRequest: (request: ChatRequest, answer: "accept" | "decline") => Promise<void>;
 }
 
 export default function ChatSidebar({
-  sidebarOpen, setSidebarOpen, showAllUsers, setShowAllUsers, users, loggedInUser,
-  chats, selectedUser, setSelectedUser, handleLogout, createChat,
+  sidebarOpen, setSidebarOpen, view, setView, users, loggedInUser,
+  chats, requests, selectedUser, setSelectedUser, handleLogout, sendRequest, answerRequest,
 }: ChatSidebarProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const { onlineUsers } = SocketData();
@@ -33,6 +37,32 @@ export default function ChatSidebar({
   const visibleChats = chats?.filter(chat =>
     (chat.user?.name || "").toLocaleLowerCase().includes(query)
   ) || [];
+  const pending = requests?.filter(request => request.status === "pending") || [];
+  const incomingCount = pending.filter(request => request.direction === "incoming").length;
+  const visibleRequests = pending.filter(({ user }) =>
+    user.name.toLocaleLowerCase().includes(query) || user.email.toLocaleLowerCase().includes(query));
+  const requestGroups = [
+    { title: "Received", items: visibleRequests.filter(request => request.direction === "incoming") },
+    { title: "Sent", items: visibleRequests.filter(request => request.direction === "outgoing") },
+  ].filter(group => group.items.length > 0);
+  const relationsLoaded = !!chats && !!requests;
+  function personRow(user: User, request?: ChatRequest) {
+    const online = onlineUsers.includes(user._id);
+    const chatId = chats?.find(chat => chat.user._id === user._id)?.chat._id;
+    const details = <>
+      <ChatAvatar name={user.name} online={online} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold">{user.name}</span>
+        <span className="block truncate text-xs mt-1" style={{ color: "var(--muted)" }}>{online ? "Online now" : user.email}</span>
+      </span>
+    </>;
+    if (chatId) return <button type="button" key={user._id} className="conversation-row" onClick={() => { setSelectedUser(chatId); setView("chats"); setSidebarOpen(false); }}>
+      {details}<ArrowUpRight size={16} style={{ color: "var(--faint)" }} />
+    </button>;
+    return <div key={user._id} className="conversation-row">
+      {details}{relationsLoaded && <RequestAction name={user.name} request={request} onSend={() => sendRequest(user)} onAnswer={answerRequest} />}
+    </div>;
+  }
 
   return <>
     {sidebarOpen && <button type="button" className="mobile-scrim" aria-label="Close conversations" onClick={() => setSidebarOpen(false)} />}
@@ -50,34 +80,34 @@ export default function ChatSidebar({
             <p className="eyebrow">Inbox</p>
             <h1 className="text-[1.75rem] font-semibold tracking-[-.055em] leading-tight mt-1">Messages<span style={{ color: "var(--accent)" }}>.</span></h1>
           </div>
-          <button type="button" className="icon-button accent" aria-label="Start a new chat" title="Start a new chat" onClick={() => setShowAllUsers(true)}><Plus size={19} /></button>
+          <button type="button" className="icon-button accent" aria-label="Find people" title="Find people" onClick={() => setView("people")}><Plus size={19} /></button>
         </div>
         <label className="sidebar-search">
           <Search size={17} aria-hidden="true" />
-          <span className="sr-only">Search {showAllUsers ? "people" : "conversations"}</span>
-          <input type="search" placeholder={showAllUsers ? "Find someone..." : "Search conversations..."} value={searchQuery} onChange={event => setSearchQuery(event.target.value)} />
+          <span className="sr-only">Search {view === "chats" ? "conversations" : view}</span>
+          <input type="search" placeholder={view === "people" ? "Find someone..." : view === "requests" ? "Search requests..." : "Search conversations..."} value={searchQuery} onChange={event => setSearchQuery(event.target.value)} />
         </label>
         <div className="sidebar-tabs" role="tablist" aria-label="Inbox view">
-          <button type="button" role="tab" aria-selected={!showAllUsers} onClick={() => setShowAllUsers(false)}>Chats <span className="opacity-60 ml-1">{chats?.length || 0}</span></button>
-          <button type="button" role="tab" aria-selected={showAllUsers} onClick={() => setShowAllUsers(true)}>People</button>
+          <button type="button" role="tab" aria-selected={view === "chats"} onClick={() => setView("chats")}>Chats <span className="opacity-60 ml-1">{chats?.length || 0}</span></button>
+          <button type="button" role="tab" aria-selected={view === "requests"} onClick={() => setView("requests")}>Requests{incomingCount > 0 && <span className="request-count">{incomingCount > 99 ? "99+" : incomingCount}</span>}</button>
+          <button type="button" role="tab" aria-selected={view === "people"} onClick={() => setView("people")}>People</button>
         </div>
       </div>
       <div className="sidebar-list custom-scroll" role="tabpanel">
-        <div className="flex items-center justify-between px-3 pt-3 pb-2">
-          <span className="eyebrow" style={{ color: "var(--faint)" }}>{showAllUsers ? "Start a conversation" : "Recent conversations"}</span>
-          {!showAllUsers && visibleChats.length > 0 && <span className="text-[.7rem]" style={{ color: "var(--faint)" }}>{visibleChats.length}</span>}
+        {view !== "requests" && <div className="flex items-center justify-between px-3 pt-3 pb-2">
+          <span className="eyebrow" style={{ color: "var(--faint)" }}>{view === "people" ? "Send a request to chat" : "Recent conversations"}</span>
+          {view === "chats" && visibleChats.length > 0 && <span className="text-[.7rem]" style={{ color: "var(--faint)" }}>{visibleChats.length}</span>}
+        </div>}
+        {view === "requests" ? requestGroups.length ? requestGroups.map(group => <section key={group.title} aria-label={group.title + " requests"}>
+          <p className="eyebrow px-3 pt-3 pb-2" style={{ color: "var(--faint)" }}>{group.title}</p>
+          {group.items.map(request => personRow(request.user, request))}
+        </section>) : <div className="px-5 pt-16 text-center">
+          <UserPlus className="mx-auto mb-4" size={27} style={{ color: "var(--accent)" }} />
+          <p className="text-sm font-semibold">{query ? "No matching requests" : "No pending requests"}</p>
+          <p className="text-xs mt-2 muted">{query ? "Try another name or email." : "Requests you send or receive appear here."}</p>
         </div>
-        {showAllUsers ? visibleUsers.length ? visibleUsers.map(user => {
-          const online = onlineUsers.includes(user._id);
-          return <button type="button" key={user._id} className="conversation-row" onClick={() => { createChat(user); setSidebarOpen(false); }}>
-            <ChatAvatar name={user.name} online={online} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">{user.name}</span>
-              <span className="block truncate text-xs mt-1" style={{ color: "var(--muted)" }}>{online ? "Online now" : user.email}</span>
-            </span>
-            <ArrowUpRight size={16} style={{ color: "var(--faint)" }} />
-          </button>;
-        }) : <div className="px-5 pt-16 text-center"><Search className="mx-auto mb-4" size={25} style={{ color: "var(--faint)" }} /><p className="text-sm font-semibold">No people found</p><p className="text-xs mt-2 muted">Try another name or email.</p></div>
+        : view === "people" ? visibleUsers.length ? visibleUsers.map(user => personRow(user, requests?.find(request => request.user._id === user._id)))
+        : <div className="px-5 pt-16 text-center"><Search className="mx-auto mb-4" size={25} style={{ color: "var(--faint)" }} /><p className="text-sm font-semibold">No people found</p><p className="text-xs mt-2 muted">Try another name or email.</p></div>
         : visibleChats.length ? visibleChats.map(({ chat, user }) => {
           const active = selectedUser === chat._id;
           const online = !!user?._id && onlineUsers.includes(user._id);
@@ -104,12 +134,12 @@ export default function ChatSidebar({
         }) : <div className="px-5 pt-16 text-center">
           <MessageCircleMore className="mx-auto mb-4" size={29} style={{ color: "var(--accent)" }} />
           <p className="text-sm font-semibold">{query ? "No matching chats" : "Your inbox is quiet"}</p>
-          <p className="text-xs mt-2 muted">{query ? "Try another name." : "Start a conversation with someone."}</p>
-          {!query && <button type="button" className="text-button text-xs mt-5" onClick={() => setShowAllUsers(true)}>Find people →</button>}
+          <p className="text-xs mt-2 muted">{query ? "Try another name." : "Send someone a request to start chatting."}</p>
+          {!query && <button type="button" className="text-button text-xs mt-5" onClick={() => setView("people")}>Find people →</button>}
         </div>}
-        {!showAllUsers && visibleChats.length > 0 && <button type="button" className="sidebar-discovery" onClick={() => setShowAllUsers(true)}>
+        {view === "chats" && visibleChats.length > 0 && <button type="button" className="sidebar-discovery" onClick={() => setView("people")}>
           <span className="sidebar-discovery-icon"><Plus size={18} /></span>
-          <span className="text-left flex-1"><strong className="block text-sm">Start something new</strong><span className="block text-xs mt-1 muted">Find someone to chat with</span></span>
+          <span className="text-left flex-1"><strong className="block text-sm">Start something new</strong><span className="block text-xs mt-1 muted">Send someone a chat request</span></span>
           <ArrowUpRight size={16} style={{ color: "var(--accent)" }} />
         </button>}
       </div>

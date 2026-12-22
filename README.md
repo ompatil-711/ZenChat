@@ -65,6 +65,7 @@ The login form renders in the initial HTML while session restoration runs in the
 
 The `BackEnd/database/src/entities` folder contains:
 - `User.entity.ts` → `users`: normalized unique email and profile.
+- `ChatRequest.entity.ts` → `chat_requests`: one request per user pair, with pending, accepted, or rejected status.
 - `Conversation.entity.ts` → `conversations`: one direct conversation per canonical user pair.
 - `ConversationMember.entity.ts` → `conversation_members`: membership and read timestamp.
 - `Message.entity.ts` → `messages`: text/image content, sender, timestamps, and direct-chat read status.
@@ -116,6 +117,8 @@ Each service exposes `/` for liveness and `/health/ready` for dependency readine
 OTP codes expire after five minutes, use cryptographic randomness and HMAC digests in Redis, and allow at most five incorrect attempts. Verification consumes a valid challenge atomically. Login responds only after the broker confirms the email job; this confirms queue acceptance, not inbox delivery.
 
 The mail worker authenticates SMTP before consuming, limits concurrency to one job, retries temporary failures through a delayed queue, and dead-letters invalid/permanently failed jobs. It discards expired OTP jobs. SMTP is inherently at-least-once around crashes; a provider may accept mail before the worker loses its acknowledgement.
+
+Users cannot message each other directly. One user sends a chat request, and the conversation is created only when the other accepts it. A declined sender cannot ask again, but the person who declined can send their own request. Conversations that existed before requests were introduced keep working.
 
 HTTP routes and Socket.IO connections use JWT sessions. Chat reads, sends, and room joins require membership. Multiple tabs per user are supported.
 

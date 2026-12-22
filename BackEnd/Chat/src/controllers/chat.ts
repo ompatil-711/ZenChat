@@ -1,24 +1,7 @@
-import { AppDataSource, User, Conversation, ConversationMember, Message, HttpError, isUuid, directKey, publicMessage, publicUser } from "@zenchat/database";
+import { AppDataSource, User, Conversation, ConversationMember, Message, HttpError, isUuid, publicMessage, publicUser } from "@zenchat/database";
 import TryCatch from "../config/TryCatch.js";
 import { io, isUserInChat } from "../config/socket.js";
 import cloudinary from "../config/cloudinary.js";
-export const createNewChat = TryCatch(async (req, res) => {
-  const userId = req.user!._id;
-  const otherUserId: unknown = typeof req.body?.otherUserId === "string" ? req.body.otherUserId.toLowerCase() : undefined;
-  if (!isUuid(otherUserId) || otherUserId === userId) throw new HttpError(400, "Select another valid user.");
-  const chatId = await AppDataSource.transaction(async manager => {
-    if (!await manager.getRepository(User).existsBy({ id: otherUserId })) throw new HttpError(404, "User not found.");
-    const key = directKey(userId, otherUserId);
-    await manager.getRepository(Conversation).createQueryBuilder().insert().values({ directKey: key }).orIgnore().execute();
-    const chat = await manager.getRepository(Conversation).findOneByOrFail({ directKey: key });
-    await manager.getRepository(ConversationMember).createQueryBuilder().insert().values([
-      { conversationId: chat.id, userId }, { conversationId: chat.id, userId: otherUserId },
-    ]).orIgnore().execute();
-    return chat.id;
-  });
-  io.to(userId).to(otherUserId).emit("chatCreated");
-  res.status(201).json({ message: "Conversation ready", chatId });
-});
 interface ChatRow {
   id: string; createdAt: Date; updatedAt: Date; latestText: string | null; latestSenderId: string | null;
   userId: string; name: string; email: string; unseenCount: string;

@@ -4,6 +4,10 @@ export interface Chat {
   createdAt: string; updatedAt: string; unseenCount: number;
 }
 export interface Chats { _id: string; user: User; chat: Chat }
+export interface ChatRequest {
+  _id: string; user: User; direction: "incoming" | "outgoing"; status: "pending" | "rejected"; createdAt: string;
+}
+export interface ChatRequestEvent { status: "pending" | "accepted" | "rejected"; actor: User }
 export interface Message {
   _id: string; chatId: string; sender: string; text: string;
   image?: { url: string; publicId: string | null };

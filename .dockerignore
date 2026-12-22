@@ -6,6 +6,7 @@
 **/*.log
 **/*.tsbuildinfo
 AGENTS.md
+project.md
 frontend
 docs
 .github

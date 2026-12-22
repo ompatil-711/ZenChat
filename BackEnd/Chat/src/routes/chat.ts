@@ -1,10 +1,14 @@
 import { Router } from "express";
-import { createNewChat, getAllChats, getMessagesByChat, sendMessage } from "../controllers/chat.js";
+import { getAllChats, getMessagesByChat, sendMessage } from "../controllers/chat.js";
+import { acceptChatRequest, declineChatRequest, getChatRequests, sendChatRequest } from "../controllers/request.js";
 import { isAuth } from "../middlewares/isAuth.js";
 import { upload } from "../middlewares/multer.js";
 const router = Router();
 router.use(isAuth);
-router.post("/new", createNewChat);
+router.get("/requests", getChatRequests);
+router.post("/requests", sendChatRequest);
+router.post("/requests/:requestId/accept", acceptChatRequest);
+router.post("/requests/:requestId/decline", declineChatRequest);
 router.get("/all", getAllChats);
 router.post("/message", upload.single("image"), sendMessage);
 router.get("/message/:chatId", getMessagesByChat);

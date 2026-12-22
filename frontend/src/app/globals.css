@@ -67,10 +67,15 @@ button:disabled { cursor: not-allowed; }
 .sidebar-discovery-icon { display: grid; place-items: center; flex: none; width: 35px; height: 35px; border-radius: 11px; background: #ffdfc9; color: var(--accent); }
 .sidebar-foot-row { display: flex; align-items: center; gap: 8px; }
 .conversation-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 79px; padding: 12px; border: 1px solid transparent; border-radius: 16px; text-align: left; transition: background .2s ease, border-color .2s ease, transform .2s ease; }
-.conversation-row:hover { background: rgba(255,255,255,.55); transform: translateX(2px); }
+button.conversation-row:hover { background: rgba(255,255,255,.55); transform: translateX(2px); }
 .conversation-row.active { border-color: rgba(236,103,72,.24); background: #fffaf6; box-shadow: 0 8px 24px rgba(170,92,58,.08); }
 .conversation-row.active::before { content: ""; position: absolute; left: 0; top: 21px; bottom: 21px; width: 3px; border-radius: 4px; background: var(--accent); }
 .unread-pill { display: grid; flex: none; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-size: .7rem; font-weight: 800; }
+.request-button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid rgba(236,103,72,.35); border-radius: 11px; color: var(--accent-strong); font-size: .75rem; font-weight: 680; transition: background .2s ease, color .2s ease; }
+.request-button:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+.request-button:disabled { opacity: .6; }
+.request-state { flex: none; color: var(--faint); font-size: .74rem; font-weight: 600; }
+.request-count { display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 6px; padding: 0 5px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); font-size: .65rem; font-weight: 800; }
 .sidebar-foot { padding: 13px 17px 18px; border-top: 1px solid var(--line); }
 .sidebar-profile { display: flex; align-items: center; gap: 11px; padding: 10px; border-radius: 14px; transition: background .2s ease; }
 .sidebar-profile:hover { background: rgba(255,255,255,.6); }

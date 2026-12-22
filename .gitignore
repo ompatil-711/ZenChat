@@ -1,5 +1,6 @@
 # Local guidance for coding agents
 /AGENTS.md
+/project.md
 
 # Local credentials and generated output (existing tracked files need separate cleanup)
 **/.env*

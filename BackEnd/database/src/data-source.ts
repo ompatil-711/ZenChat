@@ -5,7 +5,9 @@ import { User } from "./entities/User.entity.js";
 import { Conversation } from "./entities/Conversation.entity.js";
 import { ConversationMember } from "./entities/ConversationMember.entity.js";
 import { Message } from "./entities/Message.entity.js";
+import { ChatRequest } from "./entities/ChatRequest.entity.js";
 import { InitialSchema1792494000000 } from "./migrations/1792494000000-InitialSchema.js";
+import { ChatRequests1797897600000 } from "./migrations/1797897600000-ChatRequests.js";
 import { retryDnsLookup } from "./retry-dns.js";
 
 const connectionUrl = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL) : undefined;
@@ -16,8 +18,8 @@ connectionUrl?.searchParams.delete("sslmode");
 export const AppDataSource = new DataSource({
   type: "postgres",
   url: connectionUrl?.toString(),
-  entities: [User, Conversation, ConversationMember, Message],
-  migrations: [InitialSchema1792494000000],
+  entities: [User, Conversation, ConversationMember, Message, ChatRequest],
+  migrations: [InitialSchema1792494000000, ChatRequests1797897600000],
   synchronize: false,
   migrationsRun: false,
   ssl: useTls ? { rejectUnauthorized: true } : false,

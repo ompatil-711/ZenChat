@@ -57,11 +57,19 @@ Alternatively, use an SMTP relay that accepts port 2525 (for example Brevo): set
 
 Verify these provider policies before purchase: [Render Free restrictions](https://render.com/docs/free), [Railway SMTP availability](https://docs.railway.com/networking/outbound-networking). No paid resources are provisioned by this repository.
 
+### Keeping free services awake
+
+Render Free puts a web service to sleep after 15 minutes without inbound traffic. Waking took 16-21 seconds when measured. A sleeping Mail service cannot consume the queue, and login codes expire after five minutes, so **codes do not arrive while Mail is asleep**.
+
+Create one external HTTP monitor per service (for example on UptimeRobot, every 5 minutes) for the root URL `/` of User, Chat, and Mail. Do not monitor `/health/ready` on User or Chat: it queries PostgreSQL and keeps Neon awake. Render Free includes 750 instance hours a month per workspace, enough for one always-on service, so keep the three services in separate workspaces.
+
+The frontend also requests `/` on User and Chat when the site opens. This shortens a cold start but does not replace the monitors, and it cannot wake Mail.
+
 ### Release order
 
 1. Build all images for the same Git revision. The `Backend deployment images` GitHub Actions workflow builds all four images and checks production module resolution without credentials or external connections. It does not publish images, run live migrations, or deploy.
 2. Confirm Neon backup/recovery coverage before applying a schema change. Supply the migration job with the **direct** Neon `DATABASE_URL` and `DATABASE_SSL=true`. User and Chat can use the pooled connection URL for the same database and branch.
-3. Run the migration job once and require a successful exit before releasing User and Chat. For Docker, use `docker run --rm --env-file BackEnd/database/.env zenchat-migrate`. Do not run migrations in each API start command. The current migration creates the initial schema; future rolling releases need backward-compatible migrations.
+3. Run the migration job once and require a successful exit before releasing User and Chat. For Docker, use `docker run --rm --env-file BackEnd/database/.env zenchat-migrate`. Do not run migrations in each API start command. The `ChatRequests` migration only adds a table, so the previous release keeps running after it. Keep future migrations backward-compatible too.
 4. Deploy Mail with broker and SMTP settings. Use its private console to run `node dist/verify-smtp.js` if SMTP diagnosis is needed; verification authenticates without sending mail. Confirm `/health/ready` returns 200 inside the service network.
 5. Deploy User and Chat with the same database and JWT secret. Set `FRONTEND_URL` to the exact frontend origins, without trailing slashes or paths. Confirm `/health/ready` returns 200 on each service.
 6. Set the frontend's two public backend URLs to the new HTTPS service addresses, then rebuild/redeploy the frontend. These are service roots, without `/api/v1` appended.
@@ -120,7 +128,7 @@ After connecting, expand:
 
 `Databases → your database → Schemas → public → Tables`
 
-The four application tables and TypeORM's `migrations` table will appear after migration. A server registered in pgAdmin is a saved connection, not a separately provisioned database server.
+The five application tables and TypeORM's `migrations` table will appear after migration. A server registered in pgAdmin is a saved connection, not a separately provisioned database server.
 
 ## Optional Docker development database
 
@@ -137,7 +145,7 @@ The compose file binds PostgreSQL to localhost and stores data in the named volu
 - Pending migrations: build the database package and run its migration command.
 - SMTP authentication: use a Google App Password, not your regular account password.
 - SMTP connection timeout: confirm the host permits outbound SMTP connections.
-- Login loading: inspect the actual login API request URL. Frontend requests now have a 15-second timeout and show network errors.
+- Login loading: inspect the actual login API request URL. Frontend requests have a 60-second timeout, long enough for a sleeping free host to wake, and show network errors.
 - CORS: set the exact frontend origin in `FRONTEND_URL` and restart the backend.
 - Login succeeds but Chat immediately reports an invalid session: User and Chat must use the same `JWT_SECRET` and PostgreSQL database. Changing a local `.env` file does not update an already-running service; restart the affected process. Login again if the signing secret changed. Database/network failures also require inspecting backend logs because auth middleware currently returns the same 401 message for verification and user-lookup failures.
 - Frontend renders without styling: check the emitted stylesheet, not just the build exit status. Tailwind scans `frontend/src` through the CSS-relative `source("../")` in `src/app/globals.css`. Keep the PostCSS plugin configuration independent of bundled `import.meta.url` paths. `npm run build` now checks generated CSS for required layout/color utilities and fails if they are missing. On Vercel, use Root Directory `frontend`, the Next.js framework preset, Build Command `npm run build`, and the default output directory. After deploying this fix, redeploy without the existing build cache and hard-refresh the page.

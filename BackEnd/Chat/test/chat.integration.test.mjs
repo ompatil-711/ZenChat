@@ -6,8 +6,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { once } from "node:events";
 import { io } from "socket.io-client";
 
-test("authenticated chat, membership, pagination, receipts, and socket delivery", { skip: process.env.RUN_DB_TESTS !== "1", timeout: 60000 }, async () => {
-  const { AppDataSource: db, initializeDatabase, User, Conversation, ConversationMember, Message, generateToken } = await import("@zenchat/database");
+test("chat requests, authenticated chat, membership, pagination, receipts, and socket delivery", { skip: process.env.RUN_DB_TESTS !== "1", timeout: 60000 }, async () => {
+  const { AppDataSource: db, initializeDatabase, User, Conversation, ConversationMember, Message, ChatRequest, directKey, generateToken } = await import("@zenchat/database");
   await initializeDatabase();
   const fixtures = await db.getRepository(User).save(["Alice", "Bob", "Eve"].map(name => ({ name, email: randomUUID() + "@example.invalid" })));
   const [alice, bob, eve] = fixtures;
@@ -40,13 +40,52 @@ test("authenticated chat, membership, pagination, receipts, and socket delivery"
     }
     assert.equal(ready, true, output);
     assert.equal((await request("/all", "invalid")).status, 401);
-    const created = await Promise.all([request("/new", tokens[0], { otherUserId: bob.id }), request("/new", tokens[0], { otherUserId: bob.id })]);
-    const ids = await Promise.all(created.map(async response => { assert.equal(response.status, 201); const body = await response.json(); chatIds.add(body.chatId); return body.chatId; }));
-    assert.equal(ids[0], ids[1]);
-    const chatId = ids[0];
+    const [socketA, socketB, socketE] = await Promise.all(tokens.map(connect));
+    const updates = [];
+    socketB.on("chatRequestUpdated", event => updates.push(event));
+    const requestsOf = async token => (await (await request("/requests", token)).json()).requests;
+    // No endpoint opens a conversation directly any more.
+    assert.equal((await request("/new", tokens[0], { otherUserId: bob.id })).status, 404);
+    assert.equal((await request("/requests", tokens[0], { otherUserId: alice.id })).status, 400);
+    assert.equal((await request("/requests", tokens[0], { otherUserId: randomUUID() })).status, 404);
+    const sent = await Promise.all([request("/requests", tokens[0], { otherUserId: bob.id }), request("/requests", tokens[0], { otherUserId: bob.id })]);
+    assert.deepEqual(sent.map(response => response.status).sort(), [200, 201]);
+    const [requestId, duplicateId] = await Promise.all(sent.map(async response => (await response.json()).requestId));
+    assert.equal(requestId, duplicateId);
+    await sleep(200);
+    assert.equal(updates.length, 1);
+    assert.equal(updates[0].status, "pending");
+    assert.equal(updates[0].actor._id, alice.id);
+    assert.deepEqual((await requestsOf(tokens[0])).map(item => [item.direction, item.status, item.user._id]), [["outgoing", "pending", bob.id]]);
+    assert.deepEqual((await requestsOf(tokens[1])).map(item => [item.direction, item.status, item.user._id]), [["incoming", "pending", alice.id]]);
+    assert.deepEqual(await requestsOf(tokens[2]), []);
+    assert.deepEqual((await (await request("/all", tokens[0])).json()).chats, []);
+    assert.equal((await request("/requests", tokens[1], { otherUserId: alice.id })).status, 409);
+    // Only the receiver may answer.
+    assert.equal((await request(`/requests/${requestId}/accept`, tokens[0], {})).status, 404);
+    assert.equal((await request(`/requests/${requestId}/accept`, tokens[2], {})).status, 404);
+    const accepted = await request(`/requests/${requestId}/accept`, tokens[1], {});
+    assert.equal(accepted.status, 200);
+    const { chatId } = await accepted.json();
+    chatIds.add(chatId);
+    assert.equal((await request(`/requests/${requestId}/decline`, tokens[1], {})).status, 409);
+    assert.equal((await request("/requests", tokens[0], { otherUserId: bob.id })).status, 409);
+    assert.deepEqual(await requestsOf(tokens[1]), []);
+    // Declining blocks the sender from asking again, but not the person who declined.
+    const declinedId = (await (await request("/requests", tokens[2], { otherUserId: alice.id })).json()).requestId;
+    assert.equal((await request(`/requests/${declinedId}/decline`, tokens[0], {})).status, 200);
+    assert.equal((await request("/requests", tokens[2], { otherUserId: alice.id })).status, 403);
+    assert.deepEqual((await requestsOf(tokens[2])).map(item => [item.direction, item.status]), [["outgoing", "rejected"]]);
+    assert.deepEqual(await requestsOf(tokens[0]), []);
+    assert.deepEqual((await (await request("/all", tokens[2])).json()).chats, []);
+    assert.equal((await request("/requests", tokens[0], { otherUserId: eve.id })).status, 201);
+    assert.deepEqual((await requestsOf(tokens[2])).map(item => [item.direction, item.status]), [["incoming", "pending"]]);
+    // Conversations from before requests existed have no request row and stay connected.
+    const legacy = await db.getRepository(Conversation).save({ directKey: directKey(bob.id, eve.id) });
+    chatIds.add(legacy.id);
+    assert.equal((await request("/requests", tokens[1], { otherUserId: eve.id })).status, 409);
     assert.equal(await db.getRepository(ConversationMember).countBy({ conversationId: chatId }), 2);
     assert.equal((await request("/message/" + chatId, tokens[2])).status, 403);
-    const socketA = await connect(tokens[0]); const socketB = await connect(tokens[1]); const socketE = await connect(tokens[2]);
     const denied = await socketE.timeout(3000).emitWithAck("joinChat", chatId);
     assert.equal(denied.ok, false);
     const receivedA = []; const receivedB = [];
@@ -85,6 +124,7 @@ test("authenticated chat, membership, pagination, receipts, and socket delivery"
     await Promise.race([once(child, "exit").catch(() => {}), sleep(5000)]);
     // Remove only fixture conversations and users, never existing user data.
     for (const id of chatIds) await db.getRepository(Conversation).delete({ id });
+    for (const user of fixtures) await db.getRepository(ChatRequest).delete({ senderId: user.id });
     for (const user of fixtures) await db.getRepository(User).delete({ id: user.id });
     await db.destroy();
   }
