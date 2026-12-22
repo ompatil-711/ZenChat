@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 
 export const metadata: Metadata = {
   title: "Privacy policy | ZenChat",
@@ -16,7 +17,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export default function PrivacyPage() {
   return <main className="mx-auto min-h-screen max-w-2xl px-6 py-14">
-    <Link href="/login" className="text-button">Back to ZenChat</Link>
+    <Link href="/login" className="inline-flex items-center gap-2 text-xl font-bold" aria-label="Back to ZenChat"><Logo size={36} />ZenChat</Link>
     <h1 className="mt-8 text-3xl font-bold tracking-tight">Privacy policy</h1>
     <p className="mt-3 text-sm text-[var(--muted)]">Last updated 22 December 2026</p>
     <p className="mt-6 leading-7">ZenChat is a student project for sending messages in real time. This page explains what it stores and why.</p>

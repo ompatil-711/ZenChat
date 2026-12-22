@@ -25,9 +25,8 @@
   --alert-soft: #fbdfe6;
   --alert-text: #b01e46;
   --online: #06d6a0;
-  --stone-1: #6b61ec;
-  --stone-2: #9d96f5;
-  --stone-3: #c9c5fb;
+  --logo-1: #6b61ec;
+  --logo-2: #a39cf6;
   --shadow: 0 2px 14px rgba(15, 34, 58, .1);
 }
 :root[data-theme="dark"] {
@@ -46,9 +45,8 @@
   --muted: #a9b4c7;
   --alert-soft: #59323f;
   --alert-text: #ff9db4;
-  --stone-1: #857cf5;
-  --stone-2: #aca6f8;
-  --stone-3: #d5d2fd;
+  --logo-1: #857cf5;
+  --logo-2: #c3bdfc;
   --shadow: 0 2px 14px rgba(0, 0, 0, .35);
 }
 * { box-sizing: border-box; }
@@ -104,6 +102,8 @@ button:disabled { cursor: not-allowed; }
 .list-panel { display: flex; min-width: 0; min-height: 0; flex-direction: column; background: var(--panel); }
 .list-head { padding: 24px 24px 18px; }
 .list-head h1 { font-size: 1.3rem; font-weight: 600; line-height: 1.2; }
+.list-title { display: flex; align-items: center; justify-content: space-between; }
+.list-title .logo { display: none; } /* shown on phones, where the rail has no logo */
 .search-field { display: flex; align-items: center; gap: 12px; height: 44px; margin-top: 20px; padding: 0 14px; border: 1px solid transparent; border-radius: 6px; background: var(--field); color: var(--muted); }
 .search-field:focus-within { border-color: var(--accent-text); }
 .search-field input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); }
@@ -199,11 +199,12 @@ button.row:hover, .row[aria-current="true"] { background: var(--active); }
 .profile-field { padding: 18px 0; border-top: 1px solid var(--line); }
 .profile-field dt, .profile-field label { color: var(--muted); font-size: .88rem; }
 
-/* The stones settle once when a page opens. */
-.stones-settle > * { animation: settle .55s cubic-bezier(.3, 1.25, .5, 1) both; }
-.stones-settle > :nth-child(2) { animation-delay: .16s; }
-.stones-settle > :nth-child(3) { animation-delay: .32s; }
-@keyframes settle { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+/* The logo's two halves meet once when a page opens. */
+.logo { flex: none; overflow: visible; }
+.logo-meet > * { animation: meet .6s cubic-bezier(.2, .9, .3, 1) both; }
+.logo-meet > :first-child { --from: translate(14px, -6px); }
+.logo-meet > :last-child { --from: translate(-14px, 6px); }
+@keyframes meet { from { opacity: 0; transform: var(--from); } to { opacity: 1; transform: none; } }
 
 @media (max-width: 1100px) { .app-shell { grid-template-columns: 70px 310px minmax(0, 1fr); } .list-head { padding-inline: 18px; } .row, .list-body h2, .people-strip { padding-inline: 10px; } }
 @media (max-width: 760px) {
@@ -215,6 +216,7 @@ button.row:hover, .row[aria-current="true"] { background: var(--active); }
   .nav-rail { flex-direction: row; gap: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); order: 2; }
   .nav-items { display: contents; }
   .nav-brand { display: none; }
+  .list-title .logo { display: block; }
   .nav-item { flex: 1; width: auto; align-content: center; gap: 3px; }
   .nav-item .avatar { width: 24px; height: 24px; font-size: .6rem; }
   .nav-label { position: static; padding: 0; background: none; color: inherit; font-size: .72rem; opacity: 1; }

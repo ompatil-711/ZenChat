@@ -9,6 +9,7 @@ import api, { errorMessage } from "@/lib/api";
 import toast from "react-hot-toast";
 import Loading from "@/components/Loading";
 import ChatAvatar from "@/components/ChatAvatar";
+import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
 import { ArrowLeft, LogOut } from "lucide-react";
 import Link from "next/link";
@@ -46,7 +47,7 @@ export default function ProfilePage() {
   if (loading) return <Loading />;
   if (!isAuth) return null;
   return <main className="profile-shell">
-    <div className="max-w-[560px] mx-auto"><Link href="/chat" className="text-button inline-flex items-center gap-2"><ArrowLeft size={18} aria-hidden="true" /> Back to chats</Link></div>
+    <div className="max-w-[560px] mx-auto flex items-center justify-between"><Link href="/chat" className="text-button inline-flex items-center gap-2"><ArrowLeft size={18} aria-hidden="true" /> Back to chats</Link><Logo size={32} /></div>
     <section className="profile-card">
       <div className="flex items-center gap-5 pb-7">
         <ChatAvatar name={user?.name} size="xl" />

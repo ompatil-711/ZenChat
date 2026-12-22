@@ -8,7 +8,7 @@ import Loading from "@/components/Loading";
 import ChatSidebar from "@/components/ChatSidebar";
 import NavRail from "@/components/NavRail";
 import type { View } from "@/components/NavRail";
-import Stones from "@/components/Stones";
+import Logo from "@/components/Logo";
 import ChatHeader from "@/components/ChatHeader";
 import ChatMessages from "@/components/ChatMessages";
 import MessageInput from "@/components/MessageInput";
@@ -165,7 +165,7 @@ export default function ZenChat() {
           : <div className="pane-empty">{historyError ? null : <p role="status">Loading messages…</p>}</div>}
         <MessageInput key={selectedUser} recipient={otherUser?.name || ""} message={message} setMessage={handleTyping} handleMessageSend={sendMessage} />
       </> : <div className="pane-empty">
-        <Stones size={104} />
+        <Logo size={96} />
         <h2>{chats?.length ? "Choose a chat to open it" : "Find someone to chat with"}</h2>
         <p>{chats?.length ? "Your messages will show here." : "Send a request. Once they accept, you can start messaging."}</p>
         {chats && !chats.length && <button type="button" className="button primary" onClick={() => setView("people")}>Find people</button>}

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import { Check, CheckCheck, Clock } from "lucide-react";
 import ChatAvatar from "./ChatAvatar";
-import Stones from "./Stones";
+import Logo from "./Logo";
 
 const timeFormatter = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
 const dateFormatter = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" });
@@ -68,7 +68,7 @@ export default function ChatMessages({ chatId, messages, loggedInUser, otherName
   }
 
   if (!messages.length) return <div className="pane-empty">
-    <Stones size={76} />
+    <Logo size={72} />
     <h2>Say hello to {otherName}</h2>
     <p>You’re connected. Write the first message below.</p>
   </div>;

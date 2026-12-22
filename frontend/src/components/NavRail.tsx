@@ -2,7 +2,7 @@ import Link from "next/link";
 import { MessageSquareMore, UserPlus, Users } from "lucide-react";
 import type { User } from "@/types/chat";
 import ChatAvatar from "./ChatAvatar";
-import Stones from "./Stones";
+import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 
 export type View = "chats" | "requests" | "people";
@@ -22,7 +22,7 @@ export default function NavRail({ view, setView, unreadCount, requestCount, user
   ] as const;
   // .nav-label is a tooltip beside the icon on desktop and a caption under it on phones.
   return <nav className="nav-rail" aria-label="Main">
-    <span className="nav-brand" title="ZenChat"><Stones size={36} /></span>
+    <span className="nav-brand" title="ZenChat"><Logo size={36} /></span>
     <div className="nav-items">
       {items.map(({ id, label, icon: Icon, count, countLabel }) => <button type="button" key={id} className="nav-item" aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>
         <Icon size={22} strokeWidth={1.8} aria-hidden="true" /><span className="nav-label">{label}</span>

@@ -3,6 +3,7 @@ import type { View } from "./NavRail";
 import { SocketData } from "@/context/SocketContext";
 import ChatAvatar from "./ChatAvatar";
 import RequestAction from "./RequestAction";
+import Logo from "./Logo";
 import { Search } from "lucide-react";
 import { useState } from "react";
 
@@ -90,7 +91,7 @@ export default function ChatSidebar({
 
   return <section className="list-panel" aria-label={titles[view]}>
     <div className="list-head">
-      <h1>{titles[view]}</h1>
+      <div className="list-title"><h1>{titles[view]}</h1><Logo size={30} /></div>
       <label className="search-field">
         <Search size={18} aria-hidden="true" />
         <span className="sr-only">Search {titles[view].toLowerCase()}</span>
