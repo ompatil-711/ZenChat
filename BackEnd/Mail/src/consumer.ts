@@ -1,6 +1,7 @@
 import "dotenv/config";
 import amqp from "amqplib";
 import { createSmtpTransport } from "./config/smtp.js";
+import { reportError } from "./config/tracepilot.js";
 
 export interface MailJob { to: string; subject: string; body: string; expiresAt: number; requestId: string }
 export function isMailJob(value: unknown): value is MailJob {
@@ -87,9 +88,11 @@ export function startSendOtpConsumer(): Promise<void> {
           // Acknowledge only after the replacement is confirmed by the broker.
           channel.ack(msg);
           console.error("OTP delivery failed", { requestId: job.requestId, attempts, target, ...code });
+          if (target === queue + ".failed") reportError(error, "otp-delivery");
         }
       } catch (error) {
         console.error("OTP queue processing failed", failureCode(error));
+        reportError(error, "otp-queue");
         // Closing the channel requeues unacknowledged work without a hot nack/requeue loop.
         await current.close().catch(() => {});
       }
@@ -98,6 +101,7 @@ export function startSendOtpConsumer(): Promise<void> {
     console.log("Mail worker ready: AMQP connected and SMTP authenticated");
   })().catch(async error => {
     console.error("Mail startup failed", failureCode(error));
+    reportError(error, "startup");
     smtp?.transporter.close();
     await connection?.close().catch(() => {});
     connection = undefined;

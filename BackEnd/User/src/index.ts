@@ -5,6 +5,7 @@ import { AppDataSource, initializeDatabase, safeError } from "@zenchat/database"
 import { redisClient } from "./config/redis.js";
 import { connectRabbitMQ, brokerReady, closeRabbitMQ } from "./config/rabbitmq.js";
 import userRoutes from "./routes/user.js";
+import { flushTracePilot, reportError, reportServerErrors } from "./config/tracepilot.js";
 
 const app = express();
 app.use(cors({ origin: (process.env.FRONTEND_URL || "http://localhost:3000").split(",") }));
@@ -17,6 +18,7 @@ app.get("/health/ready", async (_req, res) => {
   res.status(ready ? 200 : 503).json({ ready, database, redis: redisClient.isReady, broker: brokerReady() });
 });
 app.use("/api/v1/user", userRoutes);
+app.use(reportServerErrors);
 
 async function start() {
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error("JWT_SECRET must contain at least 32 characters.");
@@ -30,6 +32,7 @@ async function start() {
     if (stopping) return;
     stopping = true;
     server.close();
+    await flushTracePilot();
     await closeRabbitMQ();
     if (redisClient.isOpen) redisClient.destroy();
     if (AppDataSource.isInitialized) await AppDataSource.destroy();
@@ -37,7 +40,9 @@ async function start() {
   process.once("SIGINT", () => void shutdown());
   process.once("SIGTERM", () => void shutdown());
 }
-void start().catch((error: unknown) => {
+void start().catch(async (error: unknown) => {
+  reportError(error, "startup");
+  await flushTracePilot();
   console.error("User startup failed:", error instanceof Error && /DATABASE_URL|migrations|JWT_SECRET/.test(error.message) ? error.message : safeError(error));
   if (redisClient.isOpen) redisClient.destroy();
   if (AppDataSource.isInitialized) void AppDataSource.destroy();

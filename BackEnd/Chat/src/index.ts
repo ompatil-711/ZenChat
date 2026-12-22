@@ -5,6 +5,7 @@ import { AppDataSource, initializeDatabase, HttpError, safeError } from "@zencha
 import type { Request, Response, NextFunction } from "express";
 import chatRoutes from "./routes/chat.js";
 import { app, server, io } from "./config/socket.js";
+import { flushTracePilot, reportError, reportServerErrors } from "./config/tracepilot.js";
 app.use(cors({ origin: (process.env.FRONTEND_URL || "http://localhost:3000").split(",") }));
 app.use(express.json({ limit: "32kb" }));
 app.get("/", (_req, res) => { res.json({ service: "chat", status: "alive" }); });
@@ -13,6 +14,7 @@ app.get("/health/ready", async (_req, res) => {
   catch { res.status(503).json({ ready: false }); }
 });
 app.use("/api/v1/chat", chatRoutes);
+app.use(reportServerErrors);
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error("Upload/request failed", safeError(error));
   res.status(error instanceof HttpError ? error.status : 400).json({
@@ -26,12 +28,15 @@ async function start() {
   async function shutdown() {
     io.close();
     server.close();
+    await flushTracePilot();
     if (AppDataSource.isInitialized) await AppDataSource.destroy();
   }
   process.once("SIGINT", () => void shutdown());
   process.once("SIGTERM", () => void shutdown());
 }
-void start().catch((error: unknown) => {
+void start().catch(async (error: unknown) => {
+  reportError(error, "startup");
+  await flushTracePilot();
   console.error("Chat startup failed:", error instanceof Error && /DATABASE_URL|migrations/.test(error.message) ? error.message : safeError(error));
   if (AppDataSource.isInitialized) void AppDataSource.destroy();
   process.exitCode = 1;
