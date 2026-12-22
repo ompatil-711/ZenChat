@@ -74,7 +74,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [isAuth, fetchUsers, fetchChats, fetchRequests]);
   return <AppContext.Provider value={{ user, loading, isAuth, users, chats, requests, setUser, setIsAuth, setChats, logoutUser, fetchUsers, fetchChats, fetchRequests }}>
     {children}<Toaster position="top-center" toastOptions={{
-      style: { background: "var(--surface)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: "10px", boxShadow: "0 8px 24px rgba(13,59,64,.16)" },
+      style: { background: "var(--surface)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: "10px", boxShadow: "var(--shadow)" },
       iconTheme: { primary: "var(--accent)", secondary: "var(--accent-ink)" },
     }} />
   </AppContext.Provider>;

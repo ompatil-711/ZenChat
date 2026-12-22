@@ -32,7 +32,7 @@ export default function ChatSidebar({
   view, setView, users, loggedInUser, chats, requests, selectedChat, openChat, sendRequest, answerRequest,
 }: ChatSidebarProps) {
   const [search, setSearch] = useState("");
-  const { onlineUsers } = SocketData();
+  const { onlineUsers, typingByChat } = SocketData();
   const query = search.trim().toLocaleLowerCase();
   const matches = (user: User) => user.name.toLocaleLowerCase().includes(query) || user.email.toLocaleLowerCase().includes(query);
 
@@ -48,6 +48,8 @@ export default function ChatSidebar({
       {showPeople && !query && <button type="button" className="button primary" onClick={() => setView("people")}>Find people</button>}
     </div>;
   }
+  // Online people first; the rest keep their most-recent order.
+  const strip = query ? [] : [...(chats || [])].sort((a, b) => Number(onlineUsers.includes(b.user._id)) - Number(onlineUsers.includes(a.user._id))).slice(0, 12);
   const loading = <p className="list-empty" role="status">Loading…</p>;
 
   function personRow(user: User, request?: ChatRequest) {
@@ -70,6 +72,7 @@ export default function ChatSidebar({
 
   function chatRow({ chat, user }: Chats) {
     const online = onlineUsers.includes(user._id);
+    const typing = !!typingByChat[chat._id]?.includes(user._id);
     const preview = chat.latestMessage
       ? (chat.latestMessage.sender === loggedInUser?._id ? "You: " : "") + (chat.latestMessage.text || "Photo")
       : "No messages yet";
@@ -78,7 +81,7 @@ export default function ChatSidebar({
       <span className="row-main">
         <span className="row-line"><span className="row-name">{user.name}{online && <span className="sr-only">, online</span>}</span><span className="row-time">{shortTime(chat.updatedAt)}</span></span>
         <span className="row-line">
-          <span className={"row-detail" + (chat.unseenCount ? " unread" : "")}>{preview}</span>
+          <span className={"row-detail" + (typing ? " typing" : chat.unseenCount ? " unread" : "")}>{typing ? "typing…" : preview}</span>
           {chat.unseenCount > 0 && <span className="count">{chat.unseenCount > 99 ? "99+" : chat.unseenCount}<span className="sr-only"> unread</span></span>}
         </span>
       </span>
@@ -91,11 +94,20 @@ export default function ChatSidebar({
       <label className="search-field">
         <Search size={18} aria-hidden="true" />
         <span className="sr-only">Search {titles[view].toLowerCase()}</span>
-        <input type="search" placeholder="Search by name or email" value={search} onChange={event => setSearch(event.target.value)} />
+        <input type="search" placeholder={view === "chats" ? "Search chats" : "Search by name or email"} value={search} onChange={event => setSearch(event.target.value)} />
       </label>
     </div>
     <div className="list-body custom-scroll">
-      {view === "chats" && (!visibleChats ? loading : visibleChats.length ? visibleChats.map(chatRow)
+      {view === "chats" && (!visibleChats ? loading : visibleChats.length ? <>
+        {strip.length > 0 && <div className="people-strip" role="group" aria-label="People you chat with">
+          {strip.map(({ chat, user }) => <button type="button" key={chat._id} className="person-card" title={user.name} onClick={() => openChat(chat._id)}>
+            <ChatAvatar name={user.name} online={onlineUsers.includes(user._id)} size="sm" />
+            <span className="truncate">{user.name.trim().split(/\s+/)[0]}</span>
+          </button>)}
+        </div>}
+        <h2>Recent</h2>
+        {visibleChats.map(chatRow)}
+      </>
         : empty("No chats yet", "Send someone a request. You can chat once they accept.", true))}
       {view === "people" && (!visiblePeople ? loading : visiblePeople.length
         ? visiblePeople.map(user => personRow(user, requests?.find(request => request.user._id === user._id)))

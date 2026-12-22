@@ -18,10 +18,10 @@ export default function ChatHeader({ user, chatId, onBack }: ChatHeaderProps) {
 
   return <header className="chat-header">
     <button type="button" className="icon-button chat-back" aria-label="Back to chats" onClick={onBack}><ArrowLeft size={22} /></button>
-    <ChatAvatar name={user?.name} online={online} />
+    <ChatAvatar name={user?.name} />
     <div className="min-w-0">
-      <h2>{user?.name || "Chat"}</h2>
-      <p data-live={!!socket && (typing || online)} aria-live="polite">{status}</p>
+      <h2><span className="truncate">{user?.name || "Chat"}</span>{online && <span className="online-dot" aria-hidden="true" />}</h2>
+      <p data-live={!!socket && typing} aria-live="polite">{status}</p>
     </div>
   </header>;
 }

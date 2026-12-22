@@ -9,6 +9,7 @@ import api, { errorMessage } from "@/lib/api";
 import toast from "react-hot-toast";
 import Loading from "@/components/Loading";
 import ChatAvatar from "@/components/ChatAvatar";
+import ThemeToggle from "@/components/ThemeToggle";
 import { ArrowLeft, LogOut } from "lucide-react";
 import Link from "next/link";
 
@@ -66,6 +67,7 @@ export default function ProfilePage() {
         <button type="button" className="button small" onClick={toggleEdit}>Edit name</button>
       </dl>}
       <dl className="profile-field"><dt>Email</dt><dd className="break-all font-semibold">{user?.email}</dd></dl>
+      <div className="profile-field flex items-center justify-between gap-4"><span className="font-semibold">Theme</span><ThemeToggle variant="button" /></div>
       <div className="profile-field !pb-0">
         <button type="button" className="button danger" onClick={() => void logoutUser()}><LogOut size={18} aria-hidden="true" /> Sign out</button>
       </div>

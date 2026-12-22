@@ -2,7 +2,8 @@ import type { Message, User } from "@/types/chat";
 import { Fragment, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import Image from "next/image";
-import { Check, CheckCheck } from "lucide-react";
+import { Check, CheckCheck, Clock } from "lucide-react";
+import ChatAvatar from "./ChatAvatar";
 import Stones from "./Stones";
 
 const timeFormatter = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
@@ -13,7 +14,7 @@ function dateLabel(value: string) {
   const date = new Date(value);
   return date.toDateString() === new Date().toDateString() ? "Today" : dateFormatter.format(date);
 }
-// Messages sent close together by one person read as one thought: tight spacing, one time stamp.
+// Messages sent close together by one person share one avatar and name, under the last of them.
 function sameGroup(first: Message | undefined, second: Message | undefined) {
   return !!first && !!second && first.sender === second.sender && dayOf(first) === dayOf(second) &&
     Date.parse(second.createdAt) - Date.parse(first.createdAt) < GROUP_MS;
@@ -81,18 +82,22 @@ export default function ChatMessages({ chatId, messages, loggedInUser, otherName
         const grouped = sameGroup(previous, message);
         const lastInGroup = !sameGroup(message, messages[index + 1]);
         return <Fragment key={message._id}>
-          {(!previous || dayOf(previous) !== dayOf(message)) && <p className="date-divider">{dateLabel(message.createdAt)}</p>}
+          {(!previous || dayOf(previous) !== dayOf(message)) && <p className="date-divider"><span>{dateLabel(message.createdAt)}</span></p>}
           <div className={"message-row" + (mine ? " outgoing" : "") + (grouped ? " grouped" : "")}>
+            <span className="message-avatar">{lastInGroup && <ChatAvatar name={mine ? loggedInUser?.name : otherName} size="sm" />}</span>
+            <div className="message-stack">
             <div className="message-bubble">
               {message.messageType === "image" && (message.image?.url
                 ? <Image unoptimized width={800} height={600} src={message.image.url} alt="Shared image" onLoad={handleImageLoad} className="max-w-full my-1" />
                 : <p>This image is no longer available.</p>)}
               {message.text && <p>{message.text}</p>}
+              <p className="message-meta" data-seen={mine && message.seen}>
+                <Clock size={12} aria-hidden="true" />{timeFormatter.format(new Date(message.createdAt))}
+                {mine && (message.seen ? <CheckCheck size={15} aria-label="Seen" /> : <Check size={15} aria-label="Sent" />)}
+              </p>
             </div>
-            {lastInGroup && <div className="message-meta" data-seen={mine && message.seen}>
-              <span>{timeFormatter.format(new Date(message.createdAt))}</span>
-              {mine && (message.seen ? <CheckCheck size={15} aria-label="Seen" /> : <Check size={15} aria-label="Sent" />)}
-            </div>}
+            {lastInGroup && <p className="message-name">{mine ? loggedInUser?.name : otherName}</p>}
+            </div>
           </div>
         </Fragment>;
       })}

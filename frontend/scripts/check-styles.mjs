@@ -24,7 +24,7 @@ if (missing.length) {
   throw new Error(`Production CSS is missing required Tailwind utilities: ${missing.join(", ")}. Check globals.css source paths.`);
 }
 
-if (!/--accent\s*:\s*#0f6168/i.test(css) || !/\.auth-shell\s*\{/.test(css)) {
-  throw new Error("Production CSS is missing the ZenChat theme or auth layout.");
+if (!/--accent\s*:\s*#6b61ec/i.test(css) || !/\[data-theme=["']?dark["']?\]/.test(css) || !/\.auth-shell\s*\{/.test(css)) {
+  throw new Error("Production CSS is missing the ZenChat light/dark theme or auth layout.");
 }
 console.log("Production CSS verified: ZenChat theme and layout utilities are present.");

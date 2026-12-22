@@ -34,14 +34,14 @@ export default function MessageInput({ recipient, message, setMessage, handleMes
         <button type="button" className="icon-button" aria-label="Remove image" onClick={() => setImageFile(null)}><X size={18} /></button>
       </div>}
       <div className="composer-field">
-        <button type="button" className="icon-button" aria-label="Attach image" title="Attach image" disabled={isUploading} onClick={() => fileRef.current?.click()}><ImagePlus size={22} /></button>
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" tabIndex={-1} disabled={isUploading} onChange={event => {
           const file = event.target.files?.[0];
           if (file && file.size > 5 * 1024 * 1024) toast.error("Choose an image smaller than 5 MB.");
           else if (file) setImageFile(file);
           event.target.value = "";
         }} />
-        <input type="text" aria-label={"Message " + recipient} maxLength={5000} value={message} onChange={event => setMessage(event.target.value)} placeholder={imageFile ? "Add a caption" : "Write a message"} />
+        <input type="text" aria-label={"Message " + recipient} maxLength={5000} value={message} onChange={event => setMessage(event.target.value)} placeholder={imageFile ? "Add a caption" : "Enter message…"} />
+        <button type="button" className="icon-button attach" aria-label="Attach image" title="Attach image" disabled={isUploading} onClick={() => fileRef.current?.click()}><ImagePlus size={21} /></button>
         <button type="submit" className="icon-button primary" aria-label="Send message" title="Send" disabled={(!message.trim() && !imageFile) || isUploading}>
           {isUploading ? <Loader2 size={20} className="animate-spin" /> : <Send size={19} />}
         </button>
