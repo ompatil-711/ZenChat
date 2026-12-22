@@ -6,7 +6,9 @@ import Cookies from "js-cookie";
 import toast from "react-hot-toast";
 import Loading from "@/components/Loading";
 import ChatSidebar from "@/components/ChatSidebar";
-import type { SidebarView } from "@/components/ChatSidebar";
+import NavRail from "@/components/NavRail";
+import type { View } from "@/components/NavRail";
+import Stones from "@/components/Stones";
 import ChatHeader from "@/components/ChatHeader";
 import ChatMessages from "@/components/ChatMessages";
 import MessageInput from "@/components/MessageInput";
@@ -22,13 +24,12 @@ function mergeMessages(old: Message[], incoming: Message[]) {
   return [...all.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a._id.localeCompare(b._id));
 }
 export default function ZenChat() {
-  const { loading, isAuth, logoutUser, chats, users, requests, user: loggedInUser, fetchChats, fetchRequests, fetchUsers } = useAppData();
+  const { loading, isAuth, chats, users, requests, user: loggedInUser, fetchChats, fetchRequests, fetchUsers } = useAppData();
   const { socket } = SocketData();
   const router = useRouter();
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
   const [message, setMessage] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [view, setView] = useState<SidebarView>("chats");
+  const [view, setView] = useState<View>("chats");
   const [history, setHistory] = useState<History | null>(null);
   const [historyError, setHistoryError] = useState("");
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -89,6 +90,10 @@ export default function ZenChat() {
     socket.on("chatRequestUpdated", onRequest);
     return () => { socket.off("chatRequestUpdated", onRequest); };
   }, [socket, loggedInUser?._id, fetchRequests, fetchUsers]);
+  function openChat(chatId: string | null) {
+    if (chatId === selectedUser) return;
+    setSelectedUser(chatId); setMessage(""); setHistoryError("");
+  }
   async function sendRequest(user: User) {
     try {
       await api.post(chat_service + "/api/v1/chat/requests", { otherUserId: user._id }, { headers: headers() });
@@ -100,7 +105,7 @@ export default function ZenChat() {
   async function answerRequest(request: ChatRequest, answer: "accept" | "decline") {
     try {
       const { data } = await api.post<{ chatId?: string }>(chat_service + "/api/v1/chat/requests/" + request._id + "/" + answer, {}, { headers: headers() });
-      if (data.chatId) { setSelectedUser(data.chatId); setView("chats"); setSidebarOpen(false); }
+      if (data.chatId) { openChat(data.chatId); setView("chats"); }
     } catch (error) { toast.error(errorMessage(error)); }
     await Promise.all([fetchRequests(), fetchChats()]).catch(error => toast.error(errorMessage(error)));
   }
@@ -141,20 +146,30 @@ export default function ZenChat() {
   }
   if (loading) return <Loading />;
   if (!isAuth) return null;
-  return <div className="chat-shell">
-    <ChatSidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} view={view} setView={setView}
-      users={users} loggedInUser={loggedInUser} chats={chats} requests={requests} selectedUser={selectedUser} setSelectedUser={setSelectedUser}
-      handleLogout={() => void logoutUser()} sendRequest={sendRequest} answerRequest={answerRequest} />
+  const otherUser = current?.user || chats?.find(({ chat }) => chat._id === selectedUser)?.user || null;
+  const unreadCount = chats?.reduce((total, { chat }) => total + chat.unseenCount, 0) || 0;
+  const requestCount = requests?.filter(request => request.direction === "incoming").length || 0;
+  return <div className="app-shell" data-screen={selectedUser ? "chat" : "list"}>
+    <NavRail view={view} setView={setView} unreadCount={unreadCount} requestCount={requestCount} user={loggedInUser} />
+    {/* Keyed by view so each list starts with an empty search. */}
+    <ChatSidebar key={view} view={view} setView={setView} users={users} loggedInUser={loggedInUser} chats={chats} requests={requests}
+      selectedChat={selectedUser} openChat={openChat} sendRequest={sendRequest} answerRequest={answerRequest} />
     <main className="conversation-pane">
-      <ChatHeader user={current?.user || null} chatId={selectedUser} setSidebarOpen={setSidebarOpen} />
-      <div className="chat-stage">
-        {historyError ? <p role="alert" className="form-error mx-5 mt-4">{historyError}</p> : null}
-        {current?.nextCursor ? <button type="button" disabled={loadingOlder} onClick={() => void loadOlder()} className="text-button self-center text-xs px-4 py-2 mt-3 rounded-full" style={{ background: "var(--surface)" }}>
-          {loadingOlder ? "Loading…" : "Load older messages"}
-        </button> : null}
-        <ChatMessages selectedUser={selectedUser} messages={current?.messages || null} loggedInUser={loggedInUser} />
-      </div>
-      <MessageInput selectedUser={selectedUser} message={message} setMessage={handleTyping} handleMessageSend={sendMessage} />
+      {selectedUser ? <>
+        <ChatHeader user={otherUser} chatId={selectedUser} onBack={() => openChat(null)} />
+        {historyError ? <p role="alert" className="form-error m-4">{historyError}</p> : null}
+        {current ? <ChatMessages chatId={current.chatId} messages={current.messages} loggedInUser={loggedInUser} otherName={current.user.name}
+          olderControl={current.nextCursor ? <button type="button" disabled={loadingOlder} onClick={() => void loadOlder()} className="button small self-center">
+            {loadingOlder ? "Loading…" : "Load older messages"}
+          </button> : null} />
+          : <div className="pane-empty">{historyError ? null : <p role="status">Loading messages…</p>}</div>}
+        <MessageInput key={selectedUser} recipient={otherUser?.name || ""} message={message} setMessage={handleTyping} handleMessageSend={sendMessage} />
+      </> : <div className="pane-empty">
+        <Stones size={104} />
+        <h2>{chats?.length ? "Choose a chat to open it" : "Find someone to chat with"}</h2>
+        <p>{chats?.length ? "Your messages will show here." : "Send a request. Once they accept, you can start messaging."}</p>
+        {chats && !chats.length && <button type="button" className="button primary" onClick={() => setView("people")}>Find people</button>}
+      </div>}
     </main>
   </div>;
 }

@@ -15,7 +15,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export default function PrivacyPage() {
-  return <main className="mx-auto max-w-2xl px-6 py-14">
+  return <main className="mx-auto min-h-screen max-w-2xl px-6 py-14">
     <Link href="/login" className="text-button">Back to ZenChat</Link>
     <h1 className="mt-8 text-3xl font-bold tracking-tight">Privacy policy</h1>
     <p className="mt-3 text-sm text-[var(--muted)]">Last updated 22 December 2026</p>

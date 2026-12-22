@@ -2,7 +2,7 @@
 
 import AuthShell from "@/components/AuthShell";
 import api, { errorMessage } from "@/lib/api";
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { redirect, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ClipboardEvent, FormEvent, KeyboardEvent } from "react";
@@ -82,10 +82,8 @@ export default function VerifyOtp() {
   return <AuthShell>
     <div className="auth-card">
       <button type="button" className="auth-back text-button" onClick={() => router.push("/login")}><ArrowLeft size={16} aria-hidden="true" /> Back to sign in</button>
-      <div className="auth-intro">
-        <h1>Check your email</h1>
-        <p>Enter the six-digit code sent to <strong className="auth-email">{email}</strong>.</p>
-      </div>
+      <h1>Check your email</h1>
+      <p>Enter the six-digit code we sent to <strong className="auth-email">{email}</strong>.</p>
       <form onSubmit={handleSubmit} className="auth-form">
         <label htmlFor="otp-0" className="auth-label">Verification code</label>
         <div className="auth-otp-group">
@@ -97,13 +95,13 @@ export default function VerifyOtp() {
             onPaste={handlePaste} className="otp-input" />)}
         </div>
         <p className="auth-hint">The code expires in five minutes.</p>
-        {error && <p role="alert" className="form-error auth-error">{error}</p>}
-        <button type="submit" className="primary-button auth-submit" disabled={loading}>
-          {loading ? <><Loader2 size={18} className="animate-spin" /> Verifying...</> : <>Verify and continue <ArrowRight size={18} aria-hidden="true" /></>}
+        {error && <p role="alert" className="form-error mt-4">{error}</p>}
+        <button type="submit" className="button primary" disabled={loading}>
+          {loading ? <><Loader2 size={18} className="animate-spin" /> Checking code…</> : "Verify and continue"}
         </button>
       </form>
-      <p className="auth-resend">Didn&apos;t receive it? {timer > 0 ? <span>Resend in {timer}s</span>
-        : <button type="button" className="text-button" disabled={resendLoading} onClick={() => void resendOtp()}>{resendLoading ? "Sending..." : "Resend code"}</button>}</p>
+      <p className="auth-resend">No email yet? Check spam, or {timer > 0 ? <span>resend in {timer}s</span>
+        : <button type="button" className="text-button" disabled={resendLoading} onClick={() => void resendOtp()}>{resendLoading ? "sending…" : "resend the code"}</button>}</p>
     </div>
   </AuthShell>;
 }

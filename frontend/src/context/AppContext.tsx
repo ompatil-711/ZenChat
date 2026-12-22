@@ -45,7 +45,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const logoutUser = useCallback(async () => {
     Cookies.remove("token");
     setUser(null); setIsAuth(false); setUsers(null); setChats(null); setRequests(null);
-    toast.success("Logged out");
+    toast.success("Signed out");
   }, []);
   useEffect(wakeBackends, []);
   useEffect(() => {
@@ -74,7 +74,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [isAuth, fetchUsers, fetchChats, fetchRequests]);
   return <AppContext.Provider value={{ user, loading, isAuth, users, chats, requests, setUser, setIsAuth, setChats, logoutUser, fetchUsers, fetchChats, fetchRequests }}>
     {children}<Toaster position="top-center" toastOptions={{
-      style: { background: "var(--surface)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: "14px", boxShadow: "0 18px 40px rgba(113,72,50,.14)" },
+      style: { background: "var(--surface)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: "10px", boxShadow: "0 8px 24px rgba(13,59,64,.16)" },
       iconTheme: { primary: "var(--accent)", secondary: "var(--accent-ink)" },
     }} />
   </AppContext.Provider>;

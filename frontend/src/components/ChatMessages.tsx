@@ -1,80 +1,100 @@
 import type { Message, User } from "@/types/chat";
-import { useEffect, useMemo, useRef } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import Image from "next/image";
-import { Check, CheckCheck, MessageCircleMore } from "lucide-react";
+import { Check, CheckCheck } from "lucide-react";
+import Stones from "./Stones";
 
 const timeFormatter = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
 const dateFormatter = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" });
+const GROUP_MS = 5 * 60 * 1000;
+const dayOf = (message: Message) => new Date(message.createdAt).toDateString();
 function dateLabel(value: string) {
   const date = new Date(value);
   return date.toDateString() === new Date().toDateString() ? "Today" : dateFormatter.format(date);
 }
-interface ChatMessagesProps {
-  selectedUser: string | null;
-  messages: Message[] | null;
-  loggedInUser: User | null;
+// Messages sent close together by one person read as one thought: tight spacing, one time stamp.
+function sameGroup(first: Message | undefined, second: Message | undefined) {
+  return !!first && !!second && first.sender === second.sender && dayOf(first) === dayOf(second) &&
+    Date.parse(second.createdAt) - Date.parse(first.createdAt) < GROUP_MS;
 }
 
-export default function ChatMessages({ selectedUser, messages, loggedInUser }: ChatMessagesProps) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const previousRef = useRef({ chatId: "", lastId: "" });
-  const uniqueMessages = useMemo(() => {
-    const seen = new Set<string>();
-    return (messages || []).filter(message => {
-      if (seen.has(message._id)) return false;
-      seen.add(message._id);
-      return true;
-    });
-  }, [messages]);
+interface ChatMessagesProps {
+  chatId: string;
+  messages: Message[];
+  loggedInUser: User | null;
+  otherName: string;
+  olderControl: ReactNode;
+}
 
-  useEffect(() => {
+export default function ChatMessages({ chatId, messages, loggedInUser, otherName, olderControl }: ChatMessagesProps) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const previousRef = useRef({ chatId: "", firstId: "", lastId: "", height: 0, top: 0, atBottom: true });
+
+  useLayoutEffect(() => {
     const scroller = scrollerRef.current;
-    const lastId = uniqueMessages.at(-1)?._id || "";
-    if (!scroller || !selectedUser) return;
-    const changedChat = previousRef.current.chatId !== selectedUser;
-    const newLastMessage = previousRef.current.lastId !== lastId;
+    const last = messages.at(-1);
+    const firstId = messages[0]?._id || "";
+    const lastId = last?._id || "";
+    if (!scroller) return;
+    const before = previousRef.current;
+    const changedChat = before.chatId !== chatId;
+    const newLastMessage = before.lastId !== lastId;
     const closeToBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 180;
-    if (changedChat || (newLastMessage && closeToBottom)) {
+    if (changedChat || (newLastMessage && (closeToBottom || last?.sender === loggedInUser?._id))) {
       scroller.scrollTo({
         top: scroller.scrollHeight,
         behavior: changedChat || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
       });
+    } else if (before.firstId !== firstId) {
+      // Older messages were added above: keep the reader on the message they were looking at.
+      scroller.scrollTop = before.top + scroller.scrollHeight - before.height;
     }
-    previousRef.current = { chatId: selectedUser, lastId };
-  }, [selectedUser, uniqueMessages]);
+    previousRef.current = { chatId, firstId, lastId, height: scroller.scrollHeight, top: scroller.scrollTop,
+      atBottom: changedChat || newLastMessage ? changedChat || closeToBottom || last?.sender === loggedInUser?._id : before.atBottom };
+  }, [chatId, messages, loggedInUser?._id]);
 
-  if (!selectedUser) return <div className="chat-empty">
-    <div className="empty-orbit"><span className="inner"><MessageCircleMore size={30} strokeWidth={1.9} /></span></div>
-    <span className="eyebrow">Nothing selected yet</span>
-    <h3 className="mt-3 text-3xl font-semibold tracking-[-.055em]">Good conversations start here.</h3>
-    <p className="mt-3 max-w-sm text-sm leading-7 muted">Choose a conversation from your inbox, or find someone new to say hello to.</p>
+  function trackScroll() {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    previousRef.current.top = scroller.scrollTop;
+    previousRef.current.atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 180;
+  }
+  // Images get their height only once loaded, which would push the newest message out of view.
+  function handleImageLoad() {
+    const scroller = scrollerRef.current;
+    if (scroller && previousRef.current.atBottom) scroller.scrollTop = scroller.scrollHeight;
+  }
+
+  if (!messages.length) return <div className="pane-empty">
+    <Stones size={76} />
+    <h2>Say hello to {otherName}</h2>
+    <p>You’re connected. Write the first message below.</p>
   </div>;
 
-  return <div ref={scrollerRef} className="message-scroller custom-scroll">
+  return <div ref={scrollerRef} className="message-scroller custom-scroll" onScroll={trackScroll}>
     <div className="message-inner">
-      {uniqueMessages.length === 0 ? <div className="chat-empty">
-        <div className="empty-orbit"><span className="inner"><MessageCircleMore size={30} strokeWidth={1.9} /></span></div>
-        <span className="eyebrow">A fresh conversation</span>
-        <h3 className="mt-3 text-2xl font-semibold tracking-[-.045em]">Say hello.</h3>
-        <p className="mt-3 max-w-sm text-sm leading-7 muted">Your messages will appear here once you send the first one.</p>
-      </div> : uniqueMessages.map((message, index) => {
+      {olderControl}
+      {messages.map((message, index) => {
         const mine = message.sender === loggedInUser?._id;
-        const previous = uniqueMessages[index - 1];
-        const showDate = !previous || new Date(previous.createdAt).toDateString() !== new Date(message.createdAt).toDateString();
-        return <div key={message._id}>
-          {showDate && <div className="date-divider">{dateLabel(message.createdAt)}</div>}
-          <div className={"message-row " + (mine ? "outgoing" : "")}>
+        const previous = messages[index - 1];
+        const grouped = sameGroup(previous, message);
+        const lastInGroup = !sameGroup(message, messages[index + 1]);
+        return <Fragment key={message._id}>
+          {(!previous || dayOf(previous) !== dayOf(message)) && <p className="date-divider">{dateLabel(message.createdAt)}</p>}
+          <div className={"message-row" + (mine ? " outgoing" : "") + (grouped ? " grouped" : "")}>
             <div className="message-bubble">
-              {message.messageType === "image" && !message.image?.url && <p className="text-sm">Image unavailable</p>}
-              {message.messageType === "image" && message.image?.url && <Image unoptimized width={800} height={600} src={message.image.url} alt="Shared image" className="max-w-full h-auto rounded-xl" />}
-              {message.text && <p className={message.image?.url ? "mt-2" : ""}>{message.text}</p>}
+              {message.messageType === "image" && (message.image?.url
+                ? <Image unoptimized width={800} height={600} src={message.image.url} alt="Shared image" onLoad={handleImageLoad} className="max-w-full my-1" />
+                : <p>This image is no longer available.</p>)}
+              {message.text && <p>{message.text}</p>}
             </div>
-            <div className={"message-meta " + (mine && message.seen ? "seen" : "")}>
+            {lastInGroup && <div className="message-meta" data-seen={mine && message.seen}>
               <span>{timeFormatter.format(new Date(message.createdAt))}</span>
-              {mine && (message.seen ? <CheckCheck size={14} aria-label="Seen" /> : <Check size={14} aria-label="Sent" />)}
-            </div>
+              {mine && (message.seen ? <CheckCheck size={15} aria-label="Seen" /> : <Check size={15} aria-label="Sent" />)}
+            </div>}
           </div>
-        </div>;
+        </Fragment>;
       })}
     </div>
   </div>;
