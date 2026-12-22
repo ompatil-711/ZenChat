@@ -25,6 +25,7 @@
   --alert-soft: #fbdfe6;
   --alert-text: #b01e46;
   --online: #06d6a0;
+  --stage: #6b61ec;
   --logo-1: #6b61ec;
   --logo-2: #a39cf6;
   --shadow: 0 2px 14px rgba(15, 34, 58, .1);
@@ -45,6 +46,7 @@
   --muted: #a9b4c7;
   --alert-soft: #59323f;
   --alert-text: #ff9db4;
+  --stage: #4b43b8;
   --logo-1: #857cf5;
   --logo-2: #c3bdfc;
   --shadow: 0 2px 14px rgba(0, 0, 0, .35);
@@ -173,25 +175,38 @@ button.row:hover, .row[aria-current="true"] { background: var(--active); }
 .image-preview { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; margin-bottom: 10px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; font-size: .88rem; }
 
 /* Sign in */
-.auth-shell { position: relative; display: flex; min-height: 100dvh; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 64px 16px 32px; }
-.auth-theme { position: absolute; top: 14px; right: 16px; }
-.auth-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 1.5rem; font-weight: 700; }
-.auth-panel { width: min(100%, 440px); padding: clamp(24px, 6vw, 40px); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); }
-.auth-card h1 { font-size: 1.35rem; font-weight: 600; line-height: 1.25; }
-.auth-card h1 + p { margin-top: 6px; color: var(--muted); }
-.auth-form { margin-top: 26px; }
+.auth-shell { position: relative; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); min-height: 100dvh; background: var(--surface); }
+.auth-side { display: flex; flex-direction: column; justify-content: center; gap: clamp(24px, 5vh, 52px); overflow: hidden; padding: 32px clamp(32px, 8vw, 168px); background: var(--stage); color: #fff; }
+/* The drawing starts 4/64 in from its box, so shift it to line up with the slogan. */
+.auth-mark { width: min(100%, 600px, 56vh); transform: translateX(-6.250%); overflow: visible; }
+.auth-mark path { fill: #fff; }
+.auth-half:last-child path { fill: #d3cffc; }
+.auth-mark text { fill: #37309b; font-size: 4.3px; font-weight: 600; }
+.auth-slogan { font-size: clamp(2.4rem, min(4.8vw, 9.5vh), 5rem); font-weight: 700; line-height: 1.06; letter-spacing: -.025em; }
+.auth-slogan span { display: block; }
+.auth-main { display: flex; min-width: 0; flex-direction: column; padding: 24px clamp(20px, 3vw, 40px); }
+.auth-top { display: flex; align-items: center; justify-content: space-between; }
+.auth-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 700; }
+.auth-panel { display: flex; flex: 1; align-items: center; justify-content: center; padding: 32px 0; }
+.auth-card { width: min(100%, 400px); }
+.auth-card h1 { font-size: 2rem; font-weight: 700; line-height: 1.15; letter-spacing: -.015em; }
+.auth-card h1 + p { margin-top: 10px; color: var(--muted); font-size: 1rem; text-wrap: balance; }
+.auth-form { margin-top: 32px; }
+.auth-input { position: relative; color: var(--muted); }
+.auth-input svg { position: absolute; top: 50%; left: 16px; transform: translateY(-50%); pointer-events: none; }
+.auth-input .text-field { height: 54px; padding-left: 47px; }
 .auth-label { display: block; margin-bottom: 7px; font-weight: 500; }
 .text-field { width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 6px; outline: 0; background: var(--surface); color: var(--text); font-size: 1rem; }
 .text-field:focus, .otp-input:focus { border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--accent-soft); }
 .text-field::placeholder { color: var(--muted); }
-.auth-form .button { width: 100%; min-height: 48px; margin-top: 18px; }
+.auth-form .button { width: 100%; min-height: 54px; margin-top: 16px; font-size: 1rem; font-weight: 600; }
 .auth-back { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 20px; }
 .auth-email { color: var(--text); overflow-wrap: anywhere; }
 .auth-otp-group { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
-.otp-input { width: 100%; height: 54px; border: 1px solid var(--line-strong); border-radius: 6px; outline: 0; background: var(--surface); color: var(--text); text-align: center; font-size: 1.35rem; font-weight: 600; }
+.otp-input { width: 100%; height: 58px; border: 1px solid var(--line-strong); border-radius: 6px; outline: 0; background: var(--surface); color: var(--text); text-align: center; font-size: 1.35rem; font-weight: 600; }
 .auth-hint, .auth-resend { margin-top: 12px; color: var(--muted); font-size: .9rem; }
 .auth-resend { margin-top: 22px; }
-.auth-foot { color: var(--muted); text-align: center; font-size: .9rem; }
+.auth-foot { font-size: .9rem; }
 
 /* Profile */
 .profile-shell { min-height: 100dvh; padding: clamp(18px, 4vw, 48px) 18px; }
@@ -199,12 +214,16 @@ button.row:hover, .row[aria-current="true"] { background: var(--active); }
 .profile-field { padding: 18px 0; border-top: 1px solid var(--line); }
 .profile-field dt, .profile-field label { color: var(--muted); font-size: .88rem; }
 
-/* The logo's two halves meet once when a page opens. */
 .logo { flex: none; overflow: visible; }
-.logo-meet > * { animation: meet .6s cubic-bezier(.2, .9, .3, 1) both; }
-.logo-meet > :first-child { --from: translate(14px, -6px); }
-.logo-meet > :last-child { --from: translate(-14px, 6px); }
+
+/* Sign-in opens with the two halves meeting, then each person's message appears. */
+.auth-half { animation: meet .7s cubic-bezier(.2, .9, .3, 1) both; }
+.auth-half:first-child { --from: translate(9px, -5px); }
+.auth-half:last-child { --from: translate(-9px, 5px); }
+.auth-half text { animation: appear .35s ease .65s both; }
+.auth-half:last-child text { animation-delay: 1.25s; }
 @keyframes meet { from { opacity: 0; transform: var(--from); } to { opacity: 1; transform: none; } }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
 
 @media (max-width: 1100px) { .app-shell { grid-template-columns: 70px 310px minmax(0, 1fr); } .list-head { padding-inline: 18px; } .row, .list-body h2, .people-strip { padding-inline: 10px; } }
 @media (max-width: 760px) {
@@ -228,6 +247,20 @@ button.row:hover, .row[aria-current="true"] { background: var(--active); }
   .message-stack { max-width: 78%; }
   .composer { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
   .composer-field { gap: 4px; }
+}
+@media (max-width: 860px) {
+  /* The purple side becomes a band: mark and slogan side by side, no small print inside the mark. */
+  .auth-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .auth-side { flex-direction: row; align-items: center; justify-content: flex-start; gap: 22px; padding: 30px 20px; }
+  .auth-mark { width: 104px; flex: none; }
+  .auth-mark text { display: none; }
+  .auth-slogan { font-size: clamp(1.7rem, 8vw, 2.6rem); }
+  .auth-main { padding: 0 20px 22px; }
+  .auth-brand { display: none; } /* the band above already carries the logo */
+  .auth-top .icon-button { position: absolute; top: 8px; right: 8px; color: #fff; }
+  .auth-top .icon-button:hover { background: rgba(255, 255, 255, .15); color: #fff; }
+  .auth-panel { align-items: flex-start; padding: 36px 0; }
+  .auth-card h1 { font-size: 1.7rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

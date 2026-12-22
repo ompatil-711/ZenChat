@@ -3,7 +3,7 @@
 import { useAppData, user_service } from "@/context/AppContext";
 import AuthShell from "@/components/AuthShell";
 import api, { errorMessage } from "@/lib/api";
-import { Loader2 } from "lucide-react";
+import { Loader2, Mail } from "lucide-react";
 import { redirect, useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -36,11 +36,12 @@ export default function LoginPage() {
       <p>We&apos;ll email you a six-digit code. No password needed.</p>
       <form onSubmit={handleSubmit} className="auth-form">
         <label htmlFor="email" className="auth-label">Email address</label>
-        <input type="email" id="email" className="text-field" autoComplete="email" placeholder="you@example.com" value={email} onChange={event => setEmail(event.target.value)} required />
+        <div className="auth-input"><Mail size={19} aria-hidden="true" /><input type="email" id="email" className="text-field" autoComplete="email" placeholder="you@example.com" value={email} onChange={event => setEmail(event.target.value)} required /></div>
         <button type="submit" className="button primary" disabled={loading}>
           {loading ? <><Loader2 size={18} className="animate-spin" /> Sending code…</> : "Continue with email"}
         </button>
       </form>
+      <p className="auth-resend">New here? This creates your account too.</p>
     </div>
   </AuthShell>;
 }
