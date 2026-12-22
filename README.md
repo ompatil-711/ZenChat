@@ -1,131 +1,140 @@
+<img src="frontend/src/app/icon.svg" alt="ZenChat logo" width="72" height="72" />
+
 # ZenChat
 
-A TypeScript chat application with a Next.js frontend, PostgreSQL/TypeORM, Socket.IO, Redis OTP verification, and an SMTP mail worker.
+A private, real-time chat app for the browser. Sign in with a code sent to your email, send someone a chat request, and start talking once they accept.
 
+**[Open the live app](https://zen-chat-lake.vercel.app)** · [How it works](#how-it-works) · [Run it locally](#run-it-locally)
 
-## Services
+![A ZenChat conversation in the dark theme: Om Patil explains how the project works](docs/screenshots/chat.png)
 
-| Directory | Responsibility | Local port |
+<sub>The screenshots show the real app running locally with made-up demo accounts.</sub>
+
+## The problem
+
+A chat app looks simple until things go wrong. Two people click at the same moment, an email provider is slow, a message appears on screen but was never saved, or a stranger starts messaging you. I built ZenChat to handle those cases properly, not only the happy path.
+
+## What it does
+
+- **Live messaging.** Text and images arrive instantly, with online status, a typing indicator, unread counts and read receipts. It works across several tabs at once.
+- **You choose who can message you.** Nobody can write to you until you accept their request. The server checks this on every message, not just the page.
+- **No passwords.** You sign in with a six-digit email code that expires in five minutes and stops working after five wrong tries.
+- **Made for phones too.** A bottom tab bar on small screens, plus light and dark themes that follow your device.
+
+| Sign in with an email code | Accept or decline chat requests |
+| --- | --- |
+| ![Sign-in page asking for an email address](docs/screenshots/sign-in.png) | ![Requests page with Accept and Decline buttons](docs/screenshots/requests.png) |
+
+| Find people | On a phone, light and dark |
+| --- | --- |
+| ![People page showing who is online and who you can message](docs/screenshots/people.png) | <img src="docs/screenshots/phone-light.png" alt="Chat list on a phone in the light theme" width="48%" /> <img src="docs/screenshots/phone-dark.png" alt="Chat list on a phone in the dark theme" width="48%" /> |
+
+## Try it
+
+Open the [live app](https://zen-chat-lake.vercel.app), enter your email and type in the code you receive. To see messages arrive live, sign in with a second email in a private window, send a request from one account and accept it from the other.
+
+Your name and email are visible to other signed-in users on the People page.
+
+## How it works
+
+```mermaid
+flowchart LR
+    Web["Website<br/>Next.js, React"]
+    User["User service<br/>sign-in, profiles"]
+    Chat["Chat service<br/>requests, messages, live events"]
+    Mail["Mail worker"]
+    DB[("PostgreSQL")]
+    Redis[("Redis<br/>sign-in codes")]
+    Queue[["RabbitMQ queue"]]
+    Images["Cloudinary<br/>images"]
+    Inbox["Your inbox"]
+
+    Web -->|HTTP| User
+    Web <-->|HTTP and Socket.IO| Chat
+    User --> DB
+    User --> Redis
+    User -->|email job| Queue
+    Queue --> Mail
+    Mail --> Inbox
+    Chat --> DB
+    Chat --> Images
+```
+
+The backend is three small Node.js services. The User service handles sign-in, the Chat service holds the live connections, and the Mail worker sends emails in the background, so a slow email provider never slows down the app.
+
+## Problems I solved
+
+| Problem | What I did | Code |
 | --- | --- | --- |
-| `frontend` | Next.js 16 / React 19 / Tailwind 4 | 3000 |
-| `BackEnd/User` | OTP login, JWT sessions, user profiles | 5000 |
-| `BackEnd/Chat` | Conversation/message API and authenticated Socket.IO | 5001 |
-| `BackEnd/Mail` | AMQP consumer and Nodemailer SMTP delivery | 5002 |
-| `BackEnd/database` | Shared TypeORM entities, DataSource, migrations, database tests | — |
+| Two people send each other a request at the same moment | One unique key per pair of users in the database, so there can only ever be one request and one conversation | [`request.ts`](BackEnd/Chat/src/controllers/request.ts) |
+| A message shows up but was never saved | The message is saved in a database transaction first; live events go out only after that succeeds | [`chat.ts`](BackEnd/Chat/src/controllers/chat.ts) |
+| The email provider fails for a while | Codes wait in a queue. The worker tries up to three times, then sets the job aside in a failed queue | [`consumer.ts`](BackEnd/Mail/src/consumer.ts) |
+| Someone guesses codes, or uses one twice | A Redis script checks and deletes the code in one step and counts wrong tries. Only a keyed hash of the code is stored | [`otp.ts`](BackEnd/User/src/services/otp.ts) |
+| Messages repeat or go missing while loading older ones | History loads from a time and ID marker instead of page numbers, so new messages do not shift the pages | [`chat.ts`](BackEnd/Chat/src/controllers/chat.ts) |
+| Someone tries to read a chat they are not in | Every read, send and live room join checks membership, and the database itself rejects messages from non-members | [`socket.ts`](BackEnd/Chat/src/config/socket.ts) |
 
-User and Chat intentionally share one PostgreSQL schema and one database package. This makes relational constraints straightforward, but couples schema changes across the services. Mail does not need PostgreSQL.
+## Tests
 
-The AMQP publisher and worker work with RabbitMQ or LavinMQ using `amqplib`; the currently configured hosted broker is LavinMQ.
+24 automated tests cover sign-in codes, the email queue and its retries, database rules, and configuration. One of them runs the whole chat flow with three users over real sockets and a real PostgreSQL database: requests, accept and decline, messages, read receipts, and attempts to get into someone else's chat.
 
-## Initial setup
+GitHub Actions builds the backend Docker images whenever the backend changes. Server errors can be reported to [TracePilot](https://github.com/ompatil-711/TracePilot), an error tracker I also built.
 
-Use Node.js 22 or later. Each directory has its own npm lockfile.
+## Built with
 
-1. Create a PostgreSQL database (Neon is supported). Configure the same `DATABASE_URL` in `BackEnd/database/.env`, `BackEnd/User/.env`, and `BackEnd/Chat/.env`.
-2. Set `DATABASE_SSL=true` for a hosted TLS database. Certificates are verified.
-3. Create a Redis database and configure `REDIS_URL` in User. Use the TCP/TLS `rediss://` URL, not an HTTP REST endpoint.
-4. Configure the same `Rabbitmq_Host` AMQP URL (including virtual host) in User and Mail.
-5. Configure Gmail with a Google App Password in Mail, or configure a different SMTP provider.
-6. Copy the provided `.env.example` files to ignored `.env` files as needed; never commit credentials.
+| Part | Tools |
+| --- | --- |
+| Website | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
+| Backend | Node.js, Express 5, Socket.IO, TypeORM |
+| Data and messaging | PostgreSQL, Redis, RabbitMQ, Cloudinary |
+| Hosting | Vercel (website), Render (services), Neon (PostgreSQL), LavinMQ (a hosted queue that works with RabbitMQ clients) |
 
-From the repository root, install/build the shared database package first:
+## Run it locally
 
-```powershell
-npm --prefix BackEnd/database ci
-npm --prefix BackEnd/database run build
-npm --prefix BackEnd/User ci
-npm --prefix BackEnd/Chat ci
-npm --prefix BackEnd/Mail ci
-npm --prefix frontend ci
-npm --prefix BackEnd/database run migration:run
+You need Node.js 22 or later, PostgreSQL, Redis and RabbitMQ (local or hosted), and a Gmail app password for sending codes. Cloudinary is only needed for sharing images.
+
+```sh
+git clone https://github.com/ompatil-711/ZenChat.git
+cd ZenChat
 ```
 
-After setup, start all four development services from one terminal:
+1. Copy each `.env.example` to `.env` in `BackEnd/database`, `BackEnd/User`, `BackEnd/Chat` and `BackEnd/Mail`, and to `.env.local` in `frontend`. Fill in your own values. User and Chat must share the same `DATABASE_URL` and `JWT_SECRET`.
+2. Install everything and create the tables:
 
-```powershell
-node dev.mjs
-```
+   ```sh
+   npm --prefix BackEnd/database ci
+   npm --prefix BackEnd/database run build
+   npm --prefix BackEnd/database run migration:run
+   npm --prefix BackEnd/User ci
+   npm --prefix BackEnd/Chat ci
+   npm --prefix BackEnd/Mail ci
+   npm --prefix frontend ci
+   ```
 
-The launcher builds the shared database package once, starts each service in its own package directory, prefixes their logs, and stops them with Ctrl+C. To start services separately instead, run:
+3. Start all four parts together:
 
-```powershell
-npm --prefix BackEnd/User run dev
-npm --prefix BackEnd/Chat run dev
-npm --prefix BackEnd/Mail run dev
-npm --prefix frontend run dev
-```
+   ```sh
+   node dev.mjs
+   ```
 
-Backend development uses one `tsx` watcher per service. User/Chat build the shared database package before starting. Restart those services after editing shared entities or database code.
+Open http://localhost:3000. The [development guide](docs/DEVELOPMENT.md) has the full setup, the database tables and how to run the tests. The [deployment guide](docs/DEPLOYMENT.md) covers hosting.
 
-The frontend requires explicit User/Chat URLs. For development, copy `frontend/.env.example` to the ignored `frontend/.env.local`; localhost URLs are allowed only during development. Production deployments must set both `NEXT_PUBLIC_USER_BACKEND_URL` and `NEXT_PUBLIC_CHAT_BACKEND_URL` to public HTTPS service roots before building. Missing or local production URLs fail the build instead of requesting access to a visitor's device.
+## Project layout
 
-The login form renders in the initial HTML while session restoration runs in the background. The home route sends guests directly to login and returning sessions to chat; cookie presence selects the route but never grants authenticated API access. Socket.IO loads only within the Chat route. Message timestamps use native `Intl` formatting instead of shipping Moment and its locales. After a production build, `npm --prefix frontend run test:startup` checks initial login HTML, routing, and styling against an isolated local server without contacting backend services.
+| Folder | What is inside |
+| --- | --- |
+| `frontend` | The website |
+| `BackEnd/User` | Sign-in, sessions and profiles |
+| `BackEnd/Chat` | Chat requests, messages and live events |
+| `BackEnd/Mail` | The worker that sends emails |
+| `BackEnd/database` | Tables and migrations shared by User and Chat |
 
-## Database tables
+## Known limits
 
-The `BackEnd/database/src/entities` folder contains:
-- `User.entity.ts` → `users`: normalized unique email and profile.
-- `ChatRequest.entity.ts` → `chat_requests`: one request per user pair, with pending, accepted, or rejected status.
-- `Conversation.entity.ts` → `conversations`: one direct conversation per canonical user pair.
-- `ConversationMember.entity.ts` → `conversation_members`: membership and read timestamp.
-- `Message.entity.ts` → `messages`: text/image content, sender, timestamps, and direct-chat read status.
+- One-to-one chats only; no groups yet.
+- You cannot block someone or withdraw a request yet.
+- Messages are protected in transit (HTTPS) and by access checks, but they are not end-to-end encrypted.
+- The Chat service runs as a single instance, because online status is kept in its memory. Running more would need a shared Socket.IO adapter.
 
-Foreign keys enforce participant references; a composite foreign key prevents a nonmember from being a message sender. Message history uses indexed cursor pagination. PostgreSQL timestamp precision is preserved in pagination cursors.
+## Author
 
-Schema synchronization is disabled. Run reviewed migrations explicitly once per release; do not run migrations separately from every service replica. A fresh PostgreSQL database does not import or delete existing MongoDB data. Old sessions must log in again after migration.
-
-## Checks
-
-```powershell
-npm --prefix BackEnd/database run build
-npm --prefix BackEnd/User run build
-npm --prefix BackEnd/Chat run build
-npm --prefix BackEnd/Mail run build
-npm --prefix frontend run lint
-npm --prefix frontend run build
-npm --prefix BackEnd/database test
-npm --prefix BackEnd/User test
-npm --prefix BackEnd/Mail test
-npm --prefix BackEnd/Chat test
-```
-
-Database-dependent tests are opt-in. They require the configured database, create only test fixtures, and roll back or delete them. No SMTP email is sent by tests.
-
-```powershell
-$env:RUN_DB_TESTS="1"
-npm --prefix BackEnd/database test
-npm --prefix BackEnd/Chat test
-Remove-Item Env:RUN_DB_TESTS
-```
- 
-User's Redis integration tests use `RUN_REDIS_TESTS=1`; its live API tests use
-`RUN_API_TESTS=1`. Run `npm --prefix BackEnd/User test` with those flags to check
-atomic OTP verification and dependency readiness without sending mail.
-
-Check a newly configured Redis connection with `npm --prefix BackEnd/User run redis:verify`.
-
-Verify SMTP without sending an email:
-
-```powershell
-npm --prefix BackEnd/Mail run smtp:verify
-```
-
-Each service exposes `/` for liveness and `/health/ready` for dependency readiness. Do not poll readiness aggressively against a sleeping hosted database: database queries keep its compute active.
-
-## Delivery and security behavior
-
-OTP codes expire after five minutes, use cryptographic randomness and HMAC digests in Redis, and allow at most five incorrect attempts. Verification consumes a valid challenge atomically. Login responds only after the broker confirms the email job; this confirms queue acceptance, not inbox delivery.
-
-The mail worker authenticates SMTP before consuming, limits concurrency to one job, retries temporary failures through a delayed queue, and dead-letters invalid/permanently failed jobs. It discards expired OTP jobs. SMTP is inherently at-least-once around crashes; a provider may accept mail before the worker loses its acknowledgement.
-
-Users cannot message each other directly. One user sends a chat request, and the conversation is created only when the other accepts it. A declined sender cannot ask again, but the person who declined can send their own request. Conversations that existed before requests were introduced keep working.
-
-HTTP routes and Socket.IO connections use JWT sessions. Chat reads, sends, and room joins require membership. Multiple tabs per user are supported.
-
-## Deployment and pgAdmin
-
-See [deployment setup](docs/DEPLOYMENT.md). pgAdmin can connect to the hosted database; Docker is optional and is not required when using Neon.
-
-Backend production Dockerfiles, an explicit migration image, and `compose.backend.yaml` are provided. Build from the repository root so User and Chat include the shared database package. GitHub Actions checks all four images. The Mail worker needs an always-running host that allows SMTP; confirm the plan's restrictions before deploying.
-
-`node_modules`, generated output, environment files, and local `AGENTS.md` are ignored. Existing repositories that tracked generated files need index cleanup; ignoring a file does not untrack it.
+Built by **Om Patil** · [GitHub](https://github.com/ompatil-711)
