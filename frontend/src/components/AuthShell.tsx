@@ -9,7 +9,7 @@ export default function AuthShell({ children }: { children: ReactNode }) {
     <Link href="/login" className="auth-brand"><Logo size={44} animate />ZenChat</Link>
     <div className="auth-panel">{children}</div>
     <footer className="auth-foot">
-      <p>Only people you accept can message you.</p>
+      <p>Your people. Your peace.</p>
       <Link href="/privacy" className="text-button">Privacy policy</Link>
     </footer>
   </main>;
